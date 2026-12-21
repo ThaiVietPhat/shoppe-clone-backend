@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "status": "pilot_draft_pending_supervisor_and_human_qrels",
+  "dataset": {
+    "snapshot_id": "s3-pilot-94e658d41bf0",
+    "manifest": "research/data/pilot/dataset-manifest.json",
+    "products": "research/data/pilot/products.jsonl",
+    "queries": "research/data/pilot/queries.csv",
+    "qrels": "research/data/pilot/qrels.csv",
+    "splits": "research/data/pilot/splits.csv",
+    "label_status": "provisional_not_human_verified",
+    "formal_benchmark_ready": false
+  },
+  "retrievers": {
+    "backend_commit": "38da5afc2edeaaa55c3c3fb210e731bc5a24d522",
+    "bm25": {
+      "endpoint": "/api/search/products",
+      "fields": ["name^3", "description", "brand^2", "categoryPath"],
+      "analyzer": "vi_folding (standard, lowercase, asciifolding)",
+      "similarity": "Elasticsearch default BM25",
+      "sort": "RELEVANCE",
+      "tie_break": "productId.keyword ascending"
+    },
+    "dense_exact": {
+      "endpoint": "/api/search/products/semantic",
+      "model": "gemini-embedding-001",
+      "dimensions": 768,
+      "document_task": "RETRIEVAL_DOCUMENT",
+      "query_task": "RETRIEVAL_QUERY",
+      "document_input": ["name", "brand", "categoryPath", "description first 500 UTF-16 units", "attributes"],
+      "distance": "cosine",
+      "retrieval": "materialized exact scan",
+      "tie_break": "product UUID ascending"
+    },
+    "hybrid_rrf": {
+      "endpoint": "/api/search/products/hybrid",
+      "sources": ["bm25", "dense_exact"],
+      "window_per_source": 30,
+      "rank_constant": 60,
+      "rank_start": 1,
+      "tie_break": "canonical product UUID string ascending"
+    },
+    "common": {
+      "page": 0,
+      "active_only": true,
+      "filters": {"category_id": null, "brand": null, "price_min": null, "price_max": null},
+      "unit_of_relevance": "product ID",
+      "candidate_order": "preserve API ranked order"
+    }
+  },
+  "pool": {
+    "depth_per_method": 30,
+    "outside_sample_per_query": 5,
+    "seed": "s3-pool-v1",
+    "deduplicate": "query_id and product_id",
+    "blind_order_seed": "s3-pool-blind-v1",
+    "overlap_for_two_judges_fraction": 0.2,
+    "unjudged": "omit from qrels until a judge assigns 0, 1 or 2"
+  },
+  "metrics": {
+    "primary": "NDCG@10",
+    "gain": "2^grade - 1",
+    "discount": "log2(rank + 1), rank starts at 1",
+    "idcg": "sort grades of all judged, eligible products for the query; cutoff 10",
+    "binary_min_grade": 2,
+    "precision_k": 5,
+    "recall_k": 10,
+    "mrr_k": 10,
+    "judged_k": 10,
+    "precision_denominator": "fixed K, missing ranks contribute zero",
+    "recall_denominator": "number of known eligible grade-2 products in qrels",
+    "unjudged_gain_for_metrics": 0,
+    "zero_idcg": "exclude from NDCG macro and report count",
+    "no_binary_positive": "exclude from binary metric macro and report count",
+    "judged_at_k": "judged returned IDs / K, also report returned_at_k",
+    "duplicate_ids": "invalid run, record failure",
+    "aggregation": "macro over common valid query set; overall and by RQ2 group; report paired deltas",
+    "ann_optional": "measure exact top-K ID overlap against HNSW on the same query vector, in a separate run"
+  },
+  "split_policy": {
+    "unit": "intent family",
+    "pilot_dev": 6,
+    "pilot_test": 18,
+    "train": false,
+    "tuning": "only dev, freeze configuration before official test",
+    "test_relevance_run": "first healthy fixed-order measured replicate per method; no cherry-picking"
+  },
+  "latency": {
+    "request_size": 10,
+    "warmup_queries_per_method": 6,
+    "warmup_source": "dev only",
+    "measured_repetitions": 3,
+    "run_order_seed": "s4-latency-order-v1",
+    "concurrency": 1,
+    "clock": "monotonic wall clock before HTTP call through full JSON response",
+    "report": ["p50_ms", "p95_ms", "valid_samples", "failed_samples"],
+    "component_breakdown": "measure embedding, retrieval and fusion separately with same-run instrumentation if available in S4; report missing component timing explicitly",
+    "cache": "warm service and indexes; record caching configuration, no result caching added in pilot",
+    "failure_policy": "record HTTP failures and degraded reasons separately; do not score degraded responses as healthy; require a common valid query set for quality comparison"
+  },
+  "pilot_execution": {
+    "pool_only_no_official_metrics": true,
+    "backend": "http://127.0.0.1:18080",
+    "max_attempts_per_method": 2,
+    "delay_between_requests_ms": 750,
+    "timeout_ms": 60000
+  }
+}

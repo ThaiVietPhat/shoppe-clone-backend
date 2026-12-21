@@ -1,0 +1,8 @@
+# Preserve byte-identical manifests, data and experiment configurations on Windows checkouts.
+*.json  text eol=lf
+*.jsonl text eol=lf
+*.csv   text eol=lf
+*.yml   text eol=lf
+*.mjs   text eol=lf
+*.ps1   text eol=lf
+*.md    text eol=lf

@@ -1,0 +1,226 @@
+{
+  "snapshot_id": "s3-pilot-94e658d41bf0",
+  "label_status": "provisional_not_human_verified",
+  "query_source": "Truy vấn tự xây dựng sau khi kiểm tra snapshot, chưa quan sát ranked list của ba retriever. Chấm thử theo nội dung catalog và tiêu chí từng intent. Các biến thể có dấu/không dấu dùng chung intent, qrels và split.",
+  "products": 96,
+  "queries": 24,
+  "distinct_intents": 20,
+  "dev_queries": 6,
+  "test_queries": 18,
+  "dev_intents": 5,
+  "test_intents": 15,
+  "groups": {
+    "exact_model": {
+      "dev": 1,
+      "test": 3
+    },
+    "attribute": {
+      "dev": 1,
+      "test": 3
+    },
+    "need": {
+      "dev": 1,
+      "test": 3
+    },
+    "no_diacritics": {
+      "dev": 1,
+      "test": 3
+    },
+    "synonym": {
+      "dev": 1,
+      "test": 3
+    },
+    "vi_en": {
+      "dev": 1,
+      "test": 3
+    }
+  },
+  "judgment_pairs": 2304,
+  "grade_counts": {
+    "0": 2196,
+    "1": 50,
+    "2": 58
+  },
+  "queries_without_grade2": [],
+  "human_judged_pairs": 0,
+  "query_stats": [
+    {
+      "query_id": "Q001",
+      "group": "exact_model",
+      "split": "test",
+      "grade1": 0,
+      "grade2": 1
+    },
+    {
+      "query_id": "Q002",
+      "group": "attribute",
+      "split": "dev",
+      "grade1": 0,
+      "grade2": 2
+    },
+    {
+      "query_id": "Q003",
+      "group": "need",
+      "split": "test",
+      "grade1": 2,
+      "grade2": 3
+    },
+    {
+      "query_id": "Q004",
+      "group": "no_diacritics",
+      "split": "test",
+      "grade1": 2,
+      "grade2": 3
+    },
+    {
+      "query_id": "Q005",
+      "group": "synonym",
+      "split": "dev",
+      "grade1": 4,
+      "grade2": 4
+    },
+    {
+      "query_id": "Q006",
+      "group": "need",
+      "split": "test",
+      "grade1": 1,
+      "grade2": 3
+    },
+    {
+      "query_id": "Q007",
+      "group": "vi_en",
+      "split": "test",
+      "grade1": 5,
+      "grade2": 3
+    },
+    {
+      "query_id": "Q008",
+      "group": "attribute",
+      "split": "test",
+      "grade1": 2,
+      "grade2": 1
+    },
+    {
+      "query_id": "Q009",
+      "group": "exact_model",
+      "split": "test",
+      "grade1": 0,
+      "grade2": 1
+    },
+    {
+      "query_id": "Q010",
+      "group": "need",
+      "split": "dev",
+      "grade1": 4,
+      "grade2": 2
+    },
+    {
+      "query_id": "Q011",
+      "group": "no_diacritics",
+      "split": "dev",
+      "grade1": 4,
+      "grade2": 2
+    },
+    {
+      "query_id": "Q012",
+      "group": "vi_en",
+      "split": "test",
+      "grade1": 2,
+      "grade2": 2
+    },
+    {
+      "query_id": "Q013",
+      "group": "synonym",
+      "split": "test",
+      "grade1": 5,
+      "grade2": 3
+    },
+    {
+      "query_id": "Q014",
+      "group": "exact_model",
+      "split": "dev",
+      "grade1": 0,
+      "grade2": 1
+    },
+    {
+      "query_id": "Q015",
+      "group": "no_diacritics",
+      "split": "test",
+      "grade1": 5,
+      "grade2": 3
+    },
+    {
+      "query_id": "Q016",
+      "group": "attribute",
+      "split": "test",
+      "grade1": 3,
+      "grade2": 1
+    },
+    {
+      "query_id": "Q017",
+      "group": "synonym",
+      "split": "test",
+      "grade1": 4,
+      "grade2": 4
+    },
+    {
+      "query_id": "Q018",
+      "group": "need",
+      "split": "test",
+      "grade1": 2,
+      "grade2": 4
+    },
+    {
+      "query_id": "Q019",
+      "group": "vi_en",
+      "split": "dev",
+      "grade1": 2,
+      "grade2": 2
+    },
+    {
+      "query_id": "Q020",
+      "group": "exact_model",
+      "split": "test",
+      "grade1": 0,
+      "grade2": 1
+    },
+    {
+      "query_id": "Q021",
+      "group": "synonym",
+      "split": "test",
+      "grade1": 0,
+      "grade2": 4
+    },
+    {
+      "query_id": "Q022",
+      "group": "no_diacritics",
+      "split": "test",
+      "grade1": 0,
+      "grade2": 4
+    },
+    {
+      "query_id": "Q023",
+      "group": "vi_en",
+      "split": "test",
+      "grade1": 2,
+      "grade2": 3
+    },
+    {
+      "query_id": "Q024",
+      "group": "attribute",
+      "split": "test",
+      "grade1": 1,
+      "grade2": 1
+    }
+  ],
+  "checksums": {
+    "products.jsonl": "94e658d41bf0dbd92ab4f287ce18ef741b2dcab7c270b120f7d2f47109127c65",
+    "catalog-manifest.json": "b402b43afaa0365c81b95d56764ccb0bc7ca2097cc69bd3b90f53cc25bd0df2c",
+    "topics.json": "62de4ce4f805465deccb6d6130e5a11bde91a85d3ff5b6c68073e4bb91a4b26b",
+    "queries.csv": "6ea702028e904dad873b1b662961891f968176443ce3445aba9b0acae802bdeb",
+    "splits.csv": "c276430b0674398e3bab87cdbf567b5d12ab62281958c6160bc3bd76cc9f62e4",
+    "qrels.csv": "857362d0d70891bd088c62947af5e22690a6b1ee5aaf252b2a50b76aa1c44d41",
+    "judgment-evidence.csv": "aec7966b6ae8577354ba182a7605ed59b0116da8491f257ee9d4e6338f02d8e6",
+    "blind-review.csv": "12a8fb85d631c758e5b41059f892c77c84266730c7487430875e8a5096afb3b5"
+  }
+}

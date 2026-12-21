@@ -1,0 +1,55 @@
+{
+  "source_commit": "38da5afc2edeaaa55c3c3fb210e731bc5a24d522",
+  "application_jar_sha256": "4f1006137af7a84361fc3f62ae3bea14a63aefb24dc162c1928d3469b96d8dc2",
+  "java": "java 21.0.9 2025-10-21 LTS\r\nJava(TM) SE Runtime Environment (build 21.0.9+7-LTS-338)\r\nJava HotSpot(TM) 64-Bit Server VM (build 21.0.9+7-LTS-338, mixed mode, sharing)",
+  "node": "v24.13.0",
+  "postgres": {
+    "server_version": "16.14 (Debian 16.14-1.pgdg12+1)",
+    "pgvector": "0.8.2"
+  },
+  "elasticsearch": {
+    "version": "9.2.0",
+    "lucene": "10.3.1"
+  },
+  "redis": "Redis server v=7.4.9 sha=00000000:0 malloc=jemalloc-5.3.0 bits=64 build=b4acab9aea09546d",
+  "images": {
+    "postgres": "sha256:00ba258a66dac104fd5171074a0084462a64a1369d8513f3d0a634e2f24d15bc",
+    "redis": "sha256:6ab0b6e7381779332f97b8ca76193e45b0756f38d4c0dcda72dbb3c32061ab99",
+    "elasticsearch": "sha256:5dde04a980faf9105d6380c39469c645579684f1eab571f224989c22253c13e3"
+  },
+  "machine": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "cpu_model": "13th Gen Intel(R) Core(TM) i5-13420H",
+    "logical_cpus": 12,
+    "memory_bytes": 16890322944
+  },
+  "pilot": {
+    "backend_port": 18080,
+    "postgres_port": 15433,
+    "redis_port": 16379,
+    "elasticsearch_port": 19200,
+    "isolated_compose_project": "shoppe-s3-pilot"
+  },
+  "catalog_audit": {
+    "snapshot_id": "s3-pilot-94e658d41bf0",
+    "products_sha256": "94e658d41bf0dbd92ab4f287ce18ef741b2dcab7c270b120f7d2f47109127c65",
+    "catalog_products": 96,
+    "es_documents": 96,
+    "valid_embeddings": 96,
+    "pending_publications": 0,
+    "embedding_vectors_sha256": "4851c2de217a69a023ac04acad2917e6425730e6af8fed69effb89438f7b0873",
+    "missing_es": [],
+    "missing_embeddings": [],
+    "extra_es": [],
+    "extra_embeddings": [],
+    "synchronized": true
+  },
+  "demo_readonly_verification": {
+    "active": 12,
+    "embeddings": 12,
+    "es_documents": 12,
+    "pending_publications": 0,
+    "matches_s2_snapshot_ids": true
+  }
+}

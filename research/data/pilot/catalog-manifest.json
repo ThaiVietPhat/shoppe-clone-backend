@@ -1,0 +1,248 @@
+{
+  "snapshot_id": "s3-pilot-94e658d41bf0",
+  "status": "pilot_pending_supervisor",
+  "source": {
+    "dataset": "ntquang0410/zh-vie_ecom",
+    "dataset_url": "https://huggingface.co/datasets/ntquang0410/zh-vie_ecom",
+    "revision": "1f950116f4351e43699102fd3fe55d545366515e",
+    "declared_license": "Apache-2.0",
+    "source_site": "tiki",
+    "seed": "s3-tiki-pilot-v1",
+    "per_leaf": 4,
+    "files": [
+      {
+        "name": "tiki_mono_vi_20260926_worker_huy_001.jsonl",
+        "rows": 4160,
+        "bytes": 18846500,
+        "sha256": "0b4a06abd21a1bf44d34252dfc2975f989092434e4bfd8ee0b8c19baaecab956"
+      },
+      {
+        "name": "tiki_mono_vi_20260926_worker_nhat_anh_001.jsonl",
+        "rows": 9040,
+        "bytes": 40982723,
+        "sha256": "afbcc2256937295a73932db248fbb92a83981d0c3e663e958c2a6cc763ac0f52"
+      }
+    ],
+    "strata": [
+      {
+        "group": "electronics",
+        "leaves": [
+          "Tai Nghe True Wireless",
+          "Tai Nghe Có Dây Nhét Tai",
+          "Chuột Văn Phòng Không Dây",
+          "Chuột Chơi Game"
+        ]
+      },
+      {
+        "group": "home",
+        "leaves": [
+          "Bình giữ nhiệt",
+          "Bình đựng nước",
+          "Chảo chiên",
+          "Ly giữ nhiệt"
+        ]
+      },
+      {
+        "group": "beauty",
+        "leaves": [
+          "Sữa rửa mặt",
+          "Kem chống nắng",
+          "Kem dưỡng ẩm",
+          "Dung dịch tẩy trang"
+        ]
+      },
+      {
+        "group": "food",
+        "leaves": [
+          "Cà phê rang xay",
+          "Cà phê hòa tan",
+          "Hạt cà phê rang",
+          "Trà túi lọc"
+        ]
+      },
+      {
+        "group": "mother_baby",
+        "leaves": [
+          "Lắp ghép, Xếp hình",
+          "Xe mô hình",
+          "Bộ boardgame",
+          "Trò chơi trí tuệ"
+        ]
+      },
+      {
+        "group": "auto",
+        "leaves": [
+          "Thảm sàn, để chân ô tô",
+          "Bạt phủ ô tô",
+          "Tấm che nắng",
+          "Bơm xe ô tô"
+        ]
+      }
+    ]
+  },
+  "source_rows": 13200,
+  "source_unique_ids": 13200,
+  "source_group_counts": {
+    "food": 2200,
+    "home": 2200,
+    "beauty": 2200,
+    "mother_baby": 2200,
+    "electronics": 2200,
+    "auto": 2200
+  },
+  "eligible_rows": 13200,
+  "selected_products": 96,
+  "selection_rule": "Four products per selected source leaf, ordered by SHA-256(seed:source_product_id), unique normalized titles. Sampling completed before query authoring or retrieval.",
+  "selected_by_leaf": [
+    {
+      "group": "electronics",
+      "leaf": "Tai Nghe True Wireless",
+      "eligible": 39,
+      "selected": 4
+    },
+    {
+      "group": "electronics",
+      "leaf": "Tai Nghe Có Dây Nhét Tai",
+      "eligible": 38,
+      "selected": 4
+    },
+    {
+      "group": "electronics",
+      "leaf": "Chuột Văn Phòng Không Dây",
+      "eligible": 80,
+      "selected": 4
+    },
+    {
+      "group": "electronics",
+      "leaf": "Chuột Chơi Game",
+      "eligible": 23,
+      "selected": 4
+    },
+    {
+      "group": "home",
+      "leaf": "Bình giữ nhiệt",
+      "eligible": 108,
+      "selected": 4
+    },
+    {
+      "group": "home",
+      "leaf": "Bình đựng nước",
+      "eligible": 43,
+      "selected": 4
+    },
+    {
+      "group": "home",
+      "leaf": "Chảo chiên",
+      "eligible": 29,
+      "selected": 4
+    },
+    {
+      "group": "home",
+      "leaf": "Ly giữ nhiệt",
+      "eligible": 18,
+      "selected": 4
+    },
+    {
+      "group": "beauty",
+      "leaf": "Sữa rửa mặt",
+      "eligible": 88,
+      "selected": 4
+    },
+    {
+      "group": "beauty",
+      "leaf": "Kem chống nắng",
+      "eligible": 71,
+      "selected": 4
+    },
+    {
+      "group": "beauty",
+      "leaf": "Kem dưỡng ẩm",
+      "eligible": 37,
+      "selected": 4
+    },
+    {
+      "group": "beauty",
+      "leaf": "Dung dịch tẩy trang",
+      "eligible": 40,
+      "selected": 4
+    },
+    {
+      "group": "food",
+      "leaf": "Cà phê rang xay",
+      "eligible": 78,
+      "selected": 4
+    },
+    {
+      "group": "food",
+      "leaf": "Cà phê hòa tan",
+      "eligible": 70,
+      "selected": 4
+    },
+    {
+      "group": "food",
+      "leaf": "Hạt cà phê rang",
+      "eligible": 24,
+      "selected": 4
+    },
+    {
+      "group": "food",
+      "leaf": "Trà túi lọc",
+      "eligible": 45,
+      "selected": 4
+    },
+    {
+      "group": "mother_baby",
+      "leaf": "Lắp ghép, Xếp hình",
+      "eligible": 248,
+      "selected": 4
+    },
+    {
+      "group": "mother_baby",
+      "leaf": "Xe mô hình",
+      "eligible": 95,
+      "selected": 4
+    },
+    {
+      "group": "mother_baby",
+      "leaf": "Bộ boardgame",
+      "eligible": 49,
+      "selected": 4
+    },
+    {
+      "group": "mother_baby",
+      "leaf": "Trò chơi trí tuệ",
+      "eligible": 27,
+      "selected": 4
+    },
+    {
+      "group": "auto",
+      "leaf": "Thảm sàn, để chân ô tô",
+      "eligible": 205,
+      "selected": 4
+    },
+    {
+      "group": "auto",
+      "leaf": "Bạt phủ ô tô",
+      "eligible": 74,
+      "selected": 4
+    },
+    {
+      "group": "auto",
+      "leaf": "Tấm che nắng",
+      "eligible": 33,
+      "selected": 4
+    },
+    {
+      "group": "auto",
+      "leaf": "Bơm xe ô tô",
+      "eligible": 31,
+      "selected": 4
+    }
+  ],
+  "text_processing": "Original Vietnamese title, prose, brand, attributes and category breadcrumb. NFC, whitespace normalization, link/email/phone masking, contact/seller metadata excluded, description limited to 5000 UTF-16 units, exact source snapshot price in VND. Product status ACTIVE assigned for isolated retrieval only.",
+  "truncated_descriptions": 2,
+  "selected_with_attributes": 96,
+  "earliest_source_crawl_time": "2026-09-26T04:04:47+00:00",
+  "latest_source_crawl_time": "2026-09-26T11:05:13+00:00",
+  "products_sha256": "94e658d41bf0dbd92ab4f287ce18ef741b2dcab7c270b120f7d2f47109127c65"
+}

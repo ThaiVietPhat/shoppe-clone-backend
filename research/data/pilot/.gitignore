@@ -1,0 +1,5 @@
+# Public-source listing text and human review sheets stay local until dataset scope is agreed.
+/products.jsonl
+/blind-review.csv
+/pool-blind-review.csv
+/pool-overlap-review.csv

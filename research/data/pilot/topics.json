@@ -1,0 +1,349 @@
+{
+  "snapshot_id": "s3-pilot-94e658d41bf0",
+  "author": "Codex (AI-assisted pilot)",
+  "judgment_status": "provisional_not_human_verified",
+  "creation_method": "Truy vấn tự xây dựng sau khi kiểm tra snapshot, chưa quan sát ranked list của ba retriever. Chấm thử theo nội dung catalog và tiêu chí từng intent. Các biến thể có dấu/không dấu dùng chung intent, qrels và split.",
+  "intents": [
+    {
+      "intent_id": "I01",
+      "source_group": "electronics",
+      "split": "test",
+      "intent": "Tìm đúng chuột chơi game Logitech G502 Hero.",
+      "grade2": "Đúng thương hiệu và model G502 Hero hoặc biến thể của chính model này.",
+      "grade1": "Cùng dòng G502 nhưng thông tin biến thể Hero chưa rõ.",
+      "grade0": "Model khác hoặc sản phẩm khác.",
+      "queries": [{"query_id": "Q001", "group": "exact_model", "query_text": "Logitech G502 Hero"}],
+      "relevant": {"P015": [2, "Tên và mô tả đều xác định model G502 Hero."]},
+      "hard_negatives": {"P013": "Logitech G304, model khác.", "P016": "Logitech G402, model khác."}
+    },
+    {
+      "intent_id": "I02",
+      "source_group": "electronics",
+      "split": "dev",
+      "intent": "Mua tai nghe nhét tai có dây dùng trực tiếp đầu cắm USB-C.",
+      "grade2": "Tai nghe có dây dạng nhét tai, jack USB Type-C được xác nhận.",
+      "grade1": "Tai nghe có dây dạng nhét tai nhưng jack chưa rõ.",
+      "grade0": "Jack 3.5 mm, tai nghe không dây kể cả khi dùng cổng sạc Type-C, hoặc thiết bị khác.",
+      "queries": [{"query_id": "Q002", "group": "attribute", "query_text": "tai nghe nhét tai có dây cổng USB Type-C"}],
+      "relevant": {
+        "P006": [2, "Tên, giao tiếp và jack Type-C; có dây nhét tai."],
+        "P007": [2, "Mô tả xác nhận tai nghe có dây Xiaomi, in-ear và đầu Type-C."]
+      },
+      "hard_negatives": {"P002": "Tai nghe Bluetooth; Type-C là cổng/thuộc tính sạc, không đáp ứng có dây.", "P005": "Jack tròn 3.5 mm.", "P008": "Jack 3.5 mm."}
+    },
+    {
+      "intent_id": "I03",
+      "source_group": "electronics",
+      "split": "test",
+      "intent": "Chuột máy tính không dây dùng làm việc trong không gian cần yên tĩnh.",
+      "grade2": "Chuột không dây và mô tả xác nhận nút bấm êm hoặc không tiếng ồn.",
+      "grade1": "Chuột không dây dùng được khi làm việc, độ ồn nút bấm chưa được xác nhận.",
+      "grade0": "Chuột có dây hoặc thiết bị khác.",
+      "queries": [
+        {"query_id": "Q003", "group": "need", "query_text": "chuột không dây bấm êm cho văn phòng"},
+        {"query_id": "Q004", "group": "no_diacritics", "query_text": "chuot khong day bam em cho van phong"}
+      ],
+      "relevant": {
+        "P009": [2, "Không dây Bluetooth/2.4G, tiêu đề nêu chống ồn."],
+        "P010": [2, "Không dây 2.4GHz, tiêu đề và mô tả xác nhận không tiếng ồn."],
+        "P012": [2, "Mô tả nêu bốn nút bấm êm và không gây tiếng ồn cho không gian làm việc."],
+        "P011": [1, "Chuột không dây 2.4GHz cho văn phòng, không có bằng chứng về độ ồn."],
+        "P013": [1, "Chuột không dây có thể sử dụng máy tính, nhưng hướng gaming và chưa chứng minh bấm êm."]
+      }
+    },
+    {
+      "intent_id": "I04",
+      "source_group": "home",
+      "split": "dev",
+      "intent": "Bình mang theo giúp giữ nóng hoặc lạnh đồ uống (cách nhiệt).",
+      "grade2": "Bình đựng đồ uống có chức năng giữ nhiệt.",
+      "grade1": "Ly/cốc có chức năng giữ nhiệt, là cách thay thế một phần cho bình.",
+      "grade0": "Bình đựng nước thông thường chưa có chứng cứ giữ nhiệt hoặc đồ dùng khác.",
+      "queries": [{"query_id": "Q005", "group": "synonym", "query_text": "bình nước cách nhiệt"}],
+      "relevant": {
+        "P017": [2, "Bình inox SUS316 giữ nóng và lạnh."],
+        "P018": [2, "Vacuum Bottle, thuộc tính thời gian giữ nóng/lạnh."],
+        "P019": [2, "Bình giữ nhiệt inox 400 ml."],
+        "P020": [2, "Vacuum Bottle inox 800 ml."],
+        "P029": [1, "Cốc inox cách nhiệt, không phải bình."],
+        "P030": [1, "Cốc văn phòng giữ nhiệt."],
+        "P031": [1, "Ly giữ nóng/lạnh Metro Cafe."],
+        "P032": [1, "Cốc inox giữ nhiệt 480 ml."]
+      },
+      "hard_negatives": {"P021": "Bình nhựa 2.6 L không có thông tin cách nhiệt.", "P023": "Bình nhựa để tủ lạnh, không có chức năng giữ nhiệt."}
+    },
+    {
+      "intent_id": "I05",
+      "source_group": "home",
+      "split": "test",
+      "intent": "Chảo để chiên trứng hạn chế món ăn dính vào lòng chảo.",
+      "grade2": "Chảo có lớp chống dính rõ ràng dùng chiên nấu.",
+      "grade1": "Chảo gang có thể tăng chống dính sau quá trình tôi/dùng dầu, không có lớp chống dính nêu rõ.",
+      "grade0": "Không phải chảo chiên hoặc không có bằng chứng phù hợp.",
+      "queries": [{"query_id": "Q006", "group": "need", "query_text": "chảo chiên trứng ít bị dính"}],
+      "relevant": {
+        "P026": [2, "Chảo inox với lớp chống dính Whitford."],
+        "P027": [2, "Chảo nhôm phủ chống dính Quantanium."],
+        "P028": [2, "Chảo chiên nhôm phủ chống dính."],
+        "P025": [1, "Chảo gang, mô tả tăng khả năng chống dính tự nhiên theo thời gian."]
+      }
+    },
+    {
+      "intent_id": "I06",
+      "source_group": "home",
+      "split": "test",
+      "intent": "Ly giữ nhiệt dạng tumbler có nắp để mang đồ uống.",
+      "grade2": "Cốc/ly giữ nhiệt và có nắp được xác nhận.",
+      "grade1": "Cốc giữ nhiệt chưa có bằng chứng về nắp, hoặc bình giữ nhiệt có nắp là lựa chọn thay thế.",
+      "grade0": "Đồ đựng không xác nhận giữ nhiệt hoặc loại khác.",
+      "queries": [{"query_id": "Q007", "group": "vi_en", "query_text": "ly giữ nhiệt tumbler có nắp"}],
+      "relevant": {
+        "P029": [2, "Cốc giữ nhiệt, mô tả nắp nhựa PP."],
+        "P030": [2, "Cốc giữ nhiệt có nắp chống tràn."],
+        "P031": [2, "Tumbler có nắp lật, khả năng giữ nhiệt."],
+        "P032": [1, "Cốc giữ nhiệt nhưng mô tả chưa xác nhận nắp."],
+        "P017": [1, "Bình giữ nhiệt 450 ml, khác dạng cốc."],
+        "P018": [1, "Bình giữ nhiệt có nắp kiêm cốc, khác dạng tumbler."],
+        "P019": [1, "Bình giữ nhiệt có nắp gỗ."],
+        "P020": [1, "Bình giữ nhiệt inox có nắp PP."]
+      }
+    },
+    {
+      "intent_id": "I07",
+      "source_group": "home",
+      "split": "test",
+      "intent": "Bình chứa nước dung tích 1 lít để trong tủ lạnh.",
+      "grade2": "Xác nhận 1 lít và thiết kế dùng chứa nước trong tủ lạnh.",
+      "grade1": "Bình/chai chứa nước hoặc chất lỏng có đúng dung tích nhưng chưa xác nhận tủ lạnh, hoặc bình chứa gia đình dung tích khác.",
+      "grade0": "Bình/ly giữ nhiệt dùng mang đi, bình thể thao không phù hợp mục đích chứa trong tủ lạnh, hoặc loại khác.",
+      "queries": [{"query_id": "Q008", "group": "attribute", "query_text": "bình đựng nước 1 lít để tủ lạnh"}],
+      "relevant": {
+        "P023": [2, "Tiêu đề 1 lít, mô tả để ngăn cánh cửa tủ lạnh."],
+        "P024": [1, "Chai thủy tinh 1 lít nắp kín, bảo quản chất lỏng nhưng chưa xác nhận sử dụng trong tủ lạnh."],
+        "P021": [1, "Bình chứa nước gia đình 2.6 L, dung tích khác."]
+      }
+    },
+    {
+      "intent_id": "I08",
+      "source_group": "beauty",
+      "split": "test",
+      "intent": "Tìm đúng sữa rửa mặt CeraVe Foaming Cleanser chai 473 ml.",
+      "grade2": "Đúng CeraVe Foaming Cleanser và dung tích 473 ml.",
+      "grade1": "Đúng dòng Foaming Cleanser nhưng dung tích không rõ hoặc khác.",
+      "grade0": "Dòng hoặc thương hiệu khác, hoặc mỹ phẩm khác.",
+      "queries": [{"query_id": "Q009", "group": "exact_model", "query_text": "CeraVe Foaming Cleanser 473ml"}],
+      "relevant": {"P034": [2, "Tên và quy cách đóng gói xác nhận CeraVe Foaming Cleanser 473 ml."]}
+    },
+    {
+      "intent_id": "I09",
+      "source_group": "beauty",
+      "split": "dev",
+      "intent": "Làm sạch lớp trang điểm trên da dầu và dễ nổi mụn; chỉ xét công dụng ghi trên listing.",
+      "grade2": "Sản phẩm có thông tin loại bỏ lớp trang điểm và phù hợp da dầu mụn.",
+      "grade1": "Tẩy trang được nhưng thông tin phù hợp da dầu mụn còn thiếu hoặc chỉ ghi phù hợp da dầu.",
+      "grade0": "Không có công dụng tẩy trang được xác nhận.",
+      "queries": [
+        {"query_id": "Q010", "group": "need", "query_text": "tẩy sạch lớp trang điểm cho da dầu mụn"},
+        {"query_id": "Q011", "group": "no_diacritics", "query_text": "tay sach lop trang diem cho da dau mun"}
+      ],
+      "relevant": {
+        "P033": [2, "Mô tả sữa rửa mặt đa năng dành cho da dầu mụn và loại bỏ lớp trang điểm."],
+        "P047": [2, "Nước tẩy trang làm sạch lớp trang điểm, phù hợp mọi loại da và đặc biệt da mụn."],
+        "P045": [1, "Khăn tẩy trang cho mọi loại da, chưa nêu riêng da dầu mụn."],
+        "P046": [1, "Nước tẩy trang makeup Cocoon, mọi loại da."],
+        "P048": [1, "Nước tẩy trang có lựa chọn da dầu, da mụn chưa rõ."],
+        "P036": [1, "Sữa rửa mặt kết hợp tẩy trang nhưng không xác nhận da dầu mụn."]
+      },
+      "hard_negatives": {"P034": "Sữa rửa mặt, chưa xác nhận loại bỏ lớp trang điểm.", "P037": "Kem chống nắng, không phải sản phẩm tẩy trang."}
+    },
+    {
+      "intent_id": "I10",
+      "source_group": "beauty",
+      "split": "test",
+      "intent": "Kem chống nắng SPF50+ có công dụng nâng tông da.",
+      "grade2": "Xác nhận SPF50+ và nâng tông/hiệu chỉnh sắc da.",
+      "grade1": "Kem chống nắng SPF50+ có tác dụng bảo vệ da nhưng không xác nhận nâng tông.",
+      "grade0": "Mỹ phẩm không phải chống nắng hoặc không đáp ứng SPF.",
+      "queries": [{"query_id": "Q012", "group": "vi_en", "query_text": "kem chống nắng sunscreen SPF50+ nâng tông"}],
+      "relevant": {
+        "P038": [2, "Skin Aqua Tone Up Lavender SPF50+."],
+        "P040": [2, "Anessa Brightening UV Gel dưỡng sáng nâng tông SPF50+."],
+        "P037": [1, "Anessa Gold Milk SPF50+, kiềm dầu nhưng không chứng minh nâng tông."],
+        "P039": [1, "Oribe SPF50+ bảo vệ phổ rộng; không xác nhận nâng tông."]
+      }
+    },
+    {
+      "intent_id": "I11",
+      "source_group": "food",
+      "split": "test",
+      "intent": "Cà phê đã xay thành bột để pha bằng phin, không cần máy xay.",
+      "grade2": "Có lựa chọn bột/xay sẵn và dùng pha phin được xác nhận.",
+      "grade1": "Cà phê rang xay nhưng loại bột hoặc cách pha phin chưa rõ, hoặc loại nguyên hạt cần xay.",
+      "grade0": "Cà phê hòa tan, trà hoặc sản phẩm khác.",
+      "queries": [
+        {"query_id": "Q013", "group": "synonym", "query_text": "cà phê bột pha phin"},
+        {"query_id": "Q015", "group": "no_diacritics", "query_text": "ca phe bot pha phin"}
+      ],
+      "relevant": {
+        "P049": [2, "Có biến thể pha phin/xay vừa."],
+        "P059": [2, "Có lựa chọn bột và hướng dẫn pha phin."],
+        "P060": [2, "Mô tả dùng bột cà phê và rang xay riêng cho pha phin."],
+        "P050": [1, "Cà phê rang xay, thông tin cách pha phin chưa xác nhận."],
+        "P051": [1, "Có biến thể bột, cách pha phin chưa xác nhận."],
+        "P052": [1, "Có dạng bột, hướng dẫn pha máy/V60/French Press chưa xác nhận phin."],
+        "P057": [1, "Hạt Robusta, cần xay trước khi pha phin."],
+        "P058": [1, "Cà phê rang mộc loại hạt, dùng pha phin sau khi xay."]
+      },
+      "hard_negatives": {"P053": "Cà phê hòa tan, không phải cà phê xay để lọc bằng phin.", "P055": "Cà phê sữa hòa tan."}
+    },
+    {
+      "intent_id": "I12",
+      "source_group": "food",
+      "split": "dev",
+      "intent": "Mua đúng cà phê G7 đen hòa tan quy cách 100 gói.",
+      "grade2": "Đúng G7 đen hòa tan và bao bì 100 gói.",
+      "grade1": "Đúng G7 đen nhưng số gói không rõ hoặc khác.",
+      "grade0": "Sản phẩm cà phê khác dòng, kể cả cùng thương hiệu.",
+      "queries": [{"query_id": "Q014", "group": "exact_model", "query_text": "G7 hòa tan đen 100 gói"}],
+      "relevant": {"P053": [2, "Tên và quy cách bịch 100 sachets x 2 g, G7 đen hòa tan."]},
+      "hard_negatives": {"P055": "Legend Classic 50 gói cà phê sữa, khác dòng và quy cách."}
+    },
+    {
+      "intent_id": "I13",
+      "source_group": "food",
+      "split": "test",
+      "intent": "Trà dạng túi lọc có quy cách khoảng 50 túi mỗi hộp.",
+      "grade2": "Tên hoặc quy cách xác nhận 50 túi mỗi hộp, thông tin không mâu thuẫn.",
+      "grade1": "Trà túi lọc hộp nhỏ hơn hoặc thông tin số lượng mâu thuẫn.",
+      "grade0": "Không phải trà túi lọc.",
+      "queries": [{"query_id": "Q016", "group": "attribute", "query_text": "trà túi lọc hộp 50 gói"}],
+      "relevant": {
+        "P064": [2, "Quy cách 3 hộp, mỗi hộp 50 túi lọc; xét quy cách, không xét công dụng sức khỏe."],
+        "P061": [1, "Tên và thuộc tính ghi 50 túi, nhưng mô tả mở đầu ghi 10 túi; chấm một phần do mâu thuẫn."],
+        "P062": [1, "Trà sen túi lọc hộp 25 túi."],
+        "P063": [1, "Trà đậu đen 30 gói."]
+      }
+    },
+    {
+      "intent_id": "I14",
+      "source_group": "mother_baby",
+      "split": "test",
+      "intent": "Đồ chơi để người mua ghép/lắp thành hình bằng các mảnh rời.",
+      "grade2": "Xác nhận bộ nhiều mảnh/khối để ghép hoặc robot lắp ráp từ bộ chi tiết.",
+      "grade1": "Mô hình biến hình/lắp ráp chưa rõ mảnh rời hoặc mô tả xếp hình mâu thuẫn với tên.",
+      "grade0": "Đồ chơi đã lắp sẵn, Rubik xoay khối hoặc trò chơi khác.",
+      "queries": [{"query_id": "Q017", "group": "synonym", "query_text": "bộ ghép hình bằng các miếng rời"}],
+      "relevant": {
+        "P065": [2, "Bộ 10 hộp lắp ráp, 311 mảnh ghép."],
+        "P068": [2, "LEGO lắp ráp xe thể thao 291 chi tiết."],
+        "P079": [2, "12 khối gỗ để sắp xếp thành biểu cảm."],
+        "P080": [2, "Bộ robot giáo dục, mô tả quy trình lắp ráp robot."],
+        "P066": [1, "Đồ chơi lắp ráp/biến hình, chưa rõ nhiều mảnh rời."],
+        "P067": [1, "Robot biến hình có hướng dẫn lắp ráp, chưa rõ dạng bộ mảnh rời."],
+        "P073": [1, "Robot biến hình và khám phá lắp ráp, chưa rõ bộ mảnh rời."],
+        "P077": [1, "Tên Rubik 3x3 nhưng mô tả hộp xếp hình nam châm, nội dung mâu thuẫn."]
+      },
+      "hard_negatives": {"P078": "Rubik Megaminx dạng xoay, không ghép mảnh rời."}
+    },
+    {
+      "intent_id": "I15",
+      "source_group": "mother_baby",
+      "split": "test",
+      "intent": "Trò chơi vật lý có thể chơi chung với người nhà, không phải dùng điện thoại.",
+      "grade2": "Trò chơi tương tác nhiều người không cần ứng dụng, như bài, boardgame hoặc thi đấu vật lý.",
+      "grade1": "Bộ lắp ghép nhiều chi tiết có thể cùng thực hiện, nhưng không thiết kế luật chơi nhóm.",
+      "grade0": "Đồ chơi cá nhân, sản phẩm cần điện thoại hoặc loại sản phẩm khác.",
+      "queries": [{"query_id": "Q018", "group": "need", "query_text": "trò chơi để cả nhà chơi cùng nhau không cần điện thoại"}],
+      "relevant": {
+        "P074": [2, "Boardgame Ma Sói nhập vai nhiều người, thẻ bài."],
+        "P075": [2, "Bộ sân cỏ hai cầu thủ và thao tác đối kháng vật lý."],
+        "P076": [2, "UNO All Wild chơi bài nhiều người."],
+        "P079": [2, "Mô tả trò chơi gia đình nhiều người và tránh xa điện thoại."],
+        "P065": [1, "Nhiều hộp lắp ghép có thể làm chung nhưng không có luật nhóm."],
+        "P068": [1, "Bộ lắp ráp 291 chi tiết, có thể cùng lắp nhưng không là trò chơi nhóm."]
+      },
+      "hard_negatives": {"P080": "Hướng dẫn yêu cầu tải App Jimu trên điện thoại."}
+    },
+    {
+      "intent_id": "I16",
+      "source_group": "mother_baby",
+      "split": "dev",
+      "intent": "Xe đồ chơi mô hình bằng hợp kim hoặc kim loại, diecast-style.",
+      "grade2": "Mô hình xe và chất liệu kim loại/hợp kim được xác nhận.",
+      "grade1": "Xe mô hình chưa xác nhận vật liệu, hoặc đồ chơi robot/xe có lựa chọn kim loại.",
+      "grade0": "Xe nhựa được xác nhận, bộ lắp ráp nhựa hoặc đồ chơi khác.",
+      "queries": [{"query_id": "Q019", "group": "vi_en", "query_text": "xe mô hình diecast bằng kim loại"}],
+      "relevant": {
+        "P070": [2, "Mô hình xe buýt bằng kim loại."],
+        "P072": [2, "Mô hình xe công trường/thiết giáp/cảnh sát hợp kim nhôm."],
+        "P071": [1, "Xe cứu hỏa mô hình, không xác nhận vật liệu kim loại."],
+        "P067": [1, "Robot biến hình xe ô tô có lựa chọn kim loại, không phải mô hình xe tĩnh."]
+      },
+      "hard_negatives": {"P069": "Thông số xác nhận nhựa ABS.", "P068": "LEGO lắp ráp, không phải mô hình xe đúc kim loại."}
+    },
+    {
+      "intent_id": "I17",
+      "source_group": "mother_baby",
+      "split": "test",
+      "intent": "Bộ LEGO Speed Champions đúng số bộ 77240 Bugatti Centodieci.",
+      "grade2": "Đúng LEGO Speed Champions 77240.",
+      "grade1": "Cùng mẫu Bugatti của LEGO nhưng thiếu mã bộ.",
+      "grade0": "Model, thương hiệu hoặc bộ lắp ráp khác.",
+      "queries": [{"query_id": "Q020", "group": "exact_model", "query_text": "LEGO Speed Champions 77240 Bugatti Centodieci"}],
+      "relevant": {"P068": [2, "Tên/description xác nhận 77240 Bugatti Centodieci, 291 chi tiết."]}
+    },
+    {
+      "intent_id": "I18",
+      "source_group": "auto",
+      "split": "test",
+      "intent": "Bạt phủ toàn bộ xe ô tô để chống mưa khi đỗ ngoài trời; người dùng chưa chỉ định đời xe.",
+      "grade2": "Listing có bạt phủ cả xe và công dụng chống mưa/chống thấm được xác nhận.",
+      "grade1": "Bạt phủ xe chưa có bằng chứng chống mưa.",
+      "grade0": "Chỉ che cửa kính, thảm sàn/cốp hoặc phụ kiện khác.",
+      "queries": [
+        {"query_id": "Q021", "group": "synonym", "query_text": "tấm bạt trùm xe hơi chống mưa"},
+        {"query_id": "Q022", "group": "no_diacritics", "query_text": "tam bat trum xe hoi chong mua"}
+      ],
+      "relevant": {
+        "P085": [2, "Bạt phủ bán tải ngoài trời, mô tả chống thấm và nước mưa."],
+        "P086": [2, "Bạt tráng nhôm chống thấm, có phân loại phủ cả xe."],
+        "P087": [2, "Bạt phủ xe 7 chỗ chống nóng mưa."],
+        "P088": [2, "Bạt chống thấm có phân loại phủ cả xe cho Fadil."]
+      },
+      "hard_negatives": {"P090": "Tấm che nắng kính xe, không phải bạt phủ cả xe.", "P083": "Thảm lót sàn ô tô, không phủ xe."}
+    },
+    {
+      "intent_id": "I19",
+      "source_group": "auto",
+      "split": "test",
+      "intent": "Tấm hoặc rèm để che ánh nắng qua mặt kính xe ô tô.",
+      "grade2": "Tấm chắn nắng hoặc rèm dành cho cửa kính/kính xe.",
+      "grade1": "Listing chính bán bạt phủ xe, có phân loại riêng che kính lái.",
+      "grade0": "Bạt toàn xe không có lựa chọn che kính riêng, thảm taplo, lót ghế hoặc loại khác.",
+      "queries": [{"query_id": "Q023", "group": "vi_en", "query_text": "car sunshade che nắng kính xe ô tô"}],
+      "relevant": {
+        "P090": [2, "Bộ tấm chắn nắng cho các kính xe, kích thước từng tấm."],
+        "P091": [2, "Rèm che nắng nam châm ô tô, bốn miếng rèm."],
+        "P092": [2, "Bốn rèm nam châm cho mặt kính cửa xe."],
+        "P086": [1, "Bạt phủ Xpander có tùy chọn che kính lái."],
+        "P088": [1, "Bạt phủ Fadil có tùy chọn che kính lái."]
+      },
+      "hard_negatives": {"P089": "Đệm tựa lưng, không che kính dù được nguồn xếp trong danh mục tấm che nắng.", "P081": "Thảm taplo giảm phản quang, không phải tấm che kính."}
+    },
+    {
+      "intent_id": "I20",
+      "source_group": "auto",
+      "split": "test",
+      "intent": "Máy bơm hơi cho lốp ô tô sử dụng nguồn điện khoảng 12 V của xe.",
+      "grade2": "Máy bơm lốp ô tô, xác nhận đầu vào 12 V hoặc dải DC bao gồm 12 V.",
+      "grade1": "Listing máy hút bụi kiêm bơm lốp và 12 V nhưng thông tin chức năng/biến thể bơm chưa rõ.",
+      "grade0": "Máy hút bụi đơn chức năng hoặc phụ kiện ô tô khác.",
+      "queries": [{"query_id": "Q024", "group": "attribute", "query_text": "bơm hơi lốp ô tô dùng điện 12V"}],
+      "relevant": {
+        "P095": [2, "Máy bơm WIWU có cảm biến áp suất lốp, đầu vào DC10.5–16 V."],
+        "P096": [1, "Tên ghi kiêm bơm lốp, mô tả có điện áp 12 V nhưng chủ yếu mô tả hút bụi và biến thể không rõ."]
+      },
+      "hard_negatives": {"P093": "Máy hút bụi giường nệm; nguồn xếp nhầm vào bơm xe.", "P094": "Máy hút bụi cầm tay, không có chức năng bơm lốp."}
+    }
+  ]
+}

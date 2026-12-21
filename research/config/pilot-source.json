@@ -1,0 +1,79 @@
+{
+  "dataset": "ntquang0410/zh-vie_ecom",
+  "dataset_url": "https://huggingface.co/datasets/ntquang0410/zh-vie_ecom",
+  "revision": "1f950116f4351e43699102fd3fe55d545366515e",
+  "declared_license": "Apache-2.0",
+  "source_site": "tiki",
+  "seed": "s3-tiki-pilot-v1",
+  "per_leaf": 4,
+  "files": [
+    {
+      "name": "tiki_mono_vi_20260926_worker_huy_001.jsonl",
+      "rows": 4160,
+      "bytes": 18846500,
+      "sha256": "0b4a06abd21a1bf44d34252dfc2975f989092434e4bfd8ee0b8c19baaecab956"
+    },
+    {
+      "name": "tiki_mono_vi_20260926_worker_nhat_anh_001.jsonl",
+      "rows": 9040,
+      "bytes": 40982723,
+      "sha256": "afbcc2256937295a73932db248fbb92a83981d0c3e663e958c2a6cc763ac0f52"
+    }
+  ],
+  "strata": [
+    {
+      "group": "electronics",
+      "leaves": [
+        "Tai Nghe True Wireless",
+        "Tai Nghe Có Dây Nhét Tai",
+        "Chuột Văn Phòng Không Dây",
+        "Chuột Chơi Game"
+      ]
+    },
+    {
+      "group": "home",
+      "leaves": [
+        "Bình giữ nhiệt",
+        "Bình đựng nước",
+        "Chảo chiên",
+        "Ly giữ nhiệt"
+      ]
+    },
+    {
+      "group": "beauty",
+      "leaves": [
+        "Sữa rửa mặt",
+        "Kem chống nắng",
+        "Kem dưỡng ẩm",
+        "Dung dịch tẩy trang"
+      ]
+    },
+    {
+      "group": "food",
+      "leaves": [
+        "Cà phê rang xay",
+        "Cà phê hòa tan",
+        "Hạt cà phê rang",
+        "Trà túi lọc"
+      ]
+    },
+    {
+      "group": "mother_baby",
+      "leaves": [
+        "Lắp ghép, Xếp hình",
+        "Xe mô hình",
+        "Bộ boardgame",
+        "Trò chơi trí tuệ"
+      ]
+    },
+    {
+      "group": "auto",
+      "leaves": [
+        "Thảm sàn, để chân ô tô",
+        "Bạt phủ ô tô",
+        "Tấm che nắng",
+        "Bơm xe ô tô"
+      ]
+    }
+  ]
+}
