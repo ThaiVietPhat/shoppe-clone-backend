@@ -93,7 +93,7 @@ class SearchDiacriticsFoldingIT extends BaseIntegrationTest {
                 BigDecimal.valueOf(250000), BigDecimal.valueOf(250000),
                 null, null, null, null,
                 shop.getName(), BigDecimal.ZERO,
-                true, List.of(), List.of());
+                true, List.of(), List.of(), product.getCategoryId(), product.getCreatedAt());
         searchIndexService.upsertDocument(event);
         elasticsearchOperations.indexOps(ProductDocument.class).refresh();
     }

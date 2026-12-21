@@ -5,6 +5,7 @@ import com.shopee.monolith.modules.search.repository.ProductEmbeddingRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.ai.google.genai.text.GoogleGenAiTextEmbeddingOptions.TaskType;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,7 +19,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
 
-    static final String MODEL_VERSION = "gemini-embedding-001";
     /** Maximum characters taken from description to keep prompt size bounded. */
     private static final int MAX_DESCRIPTION_CHARS = 500;
 
@@ -36,13 +36,10 @@ public class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
             return;
         }
         try {
-            EmbeddingModel embeddingModel = embeddingModelProvider.getIfAvailable();
-            if (embeddingModel == null) {
-                throw new IllegalStateException("Embedding model is not available");
-            }
-            float[] embedding = embeddingModel.embed(text);
-            String pgvectorLiteral = toVectorLiteral(embedding);
-            productEmbeddingRepository.upsert(event.productId(), pgvectorLiteral, MODEL_VERSION, Instant.now());
+            String pgvectorLiteral = ProductEmbeddingEncoder.encode(
+                    embeddingModelProvider.getIfAvailable(), text, TaskType.RETRIEVAL_DOCUMENT);
+            productEmbeddingRepository.upsert(
+                    event.productId(), pgvectorLiteral, ProductEmbeddingEncoder.MODEL_VERSION, Instant.now());
             log.debug("Embedding upsert OK productId={}", event.productId());
         } catch (Exception ex) {
             demoMetrics.incrementIndexingFailure();
@@ -57,12 +54,8 @@ public class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
     @Override
     @Transactional
     public void removeProduct(UUID productId) {
-        try {
-            productEmbeddingRepository.deleteById(productId);
-            log.debug("Embedding removed for productId={}", productId);
-        } catch (Exception ex) {
-            log.warn("Embedding removal failed for productId={}: {}", productId, ex.getMessage());
-        }
+        productEmbeddingRepository.deleteById(productId);
+        log.debug("Embedding removed for productId={}", productId);
     }
 
     // ===================== Helpers =====================

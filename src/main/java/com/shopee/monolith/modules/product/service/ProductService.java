@@ -2,6 +2,7 @@ package com.shopee.monolith.modules.product.service;
 
 import com.shopee.monolith.common.response.PagedResponse;
 import com.shopee.monolith.modules.product.dto.internal.ProductLookupData;
+import com.shopee.monolith.modules.product.dto.internal.ProductSearchFilter;
 import com.shopee.monolith.modules.product.dto.internal.VariantCartSummaryData;
 import com.shopee.monolith.modules.product.dto.internal.VariantLookupData;
 import com.shopee.monolith.modules.product.dto.request.CreateProductRequest;
@@ -15,7 +16,11 @@ import com.shopee.monolith.modules.product.dto.response.ProductDetailResponse;
 import com.shopee.monolith.modules.product.dto.response.ProductResponse;
 import com.shopee.monolith.modules.product.dto.response.ProductVariantResponse;
 import com.shopee.monolith.modules.product.entity.ProductStatus;
+import com.shopee.monolith.modules.product.event.ProductCatalogSnapshotEvent;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -100,6 +105,21 @@ public interface ProductService {
      * Used by SearchModule to revalidate and hydrate ES/pgvector search results.
      */
     List<ProductCardResponse> loadActiveProductCards(List<UUID> productIds);
+
+    ProductSearchFilter resolveSearchFilter(UUID categoryId, String brand, BigDecimal priceMin, BigDecimal priceMax);
+
+    Page<UUID> searchActiveProductIds(String keyword, ProductSearchFilter filter, Pageable pageable);
+
+    /** Revalidate search candidates against the current catalog, preserving rank and removing duplicates. */
+    List<UUID> filterActiveProductIds(List<UUID> productIds, ProductSearchFilter filter);
+
+    /** Rehydrate an ordered list of candidates with the same current catalog constraints. */
+    List<ProductCardResponse> loadActiveProductCards(List<UUID> productIds, ProductSearchFilter filter);
+
+    /** Current catalog snapshot for index synchronization and publication replay. */
+    Optional<ProductCatalogSnapshotEvent> findActiveCatalogSnapshot(UUID productId);
+
+    Page<UUID> listCatalogIds(Pageable pageable);
 
     /**
      * Loads active product cards for a given ordered list of variant IDs.

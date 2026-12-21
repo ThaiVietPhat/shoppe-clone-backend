@@ -6,6 +6,7 @@ import com.shopee.monolith.common.response.PagedResponse;
 import com.shopee.monolith.modules.media.dto.response.ProductMediaSummary;
 import com.shopee.monolith.modules.media.service.MediaService;
 import com.shopee.monolith.modules.product.dto.internal.ProductLookupData;
+import com.shopee.monolith.modules.product.dto.internal.ProductSearchFilter;
 import com.shopee.monolith.modules.product.dto.internal.ProductStockSummaryDto;
 import com.shopee.monolith.modules.product.dto.internal.VariantCartSummaryData;
 import com.shopee.monolith.modules.product.dto.internal.VariantLookupData;
@@ -46,14 +47,13 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -164,19 +164,7 @@ public class ProductServiceImpl implements ProductService {
         if (page < 0 || size < 1) {
             throw new AppException(ErrorCode.INVALID_REQUEST);
         }
-        Category root = categoryRepository.findById(categoryId)
-                .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
-
-        // Collect root + all descendants via materialized path prefixes ("/" and " > ")
-        LinkedHashSet<UUID> subtreeIdSet = new LinkedHashSet<>();
-        subtreeIdSet.add(root.getId());
-        if (root.getPath() != null && !root.getPath().isBlank()) {
-            categoryRepository.findAllByPathStartingWith(root.getPath() + "/")
-                    .forEach(c -> subtreeIdSet.add(c.getId()));
-            categoryRepository.findAllByPathStartingWith(root.getPath() + " > ")
-                    .forEach(c -> subtreeIdSet.add(c.getId()));
-        }
-        List<UUID> subtreeCategoryIds = List.copyOf(subtreeIdSet);
+        List<UUID> subtreeCategoryIds = resolveCategorySubtree(categoryId);
 
         Pageable pageable = buildPageableForSort(page, size, sort != null ? sort : ProductSortOrder.NEWEST);
         Page<Product> productPage = productRepository.findAllByStatusAndCategoryIdIn(
@@ -746,6 +734,21 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private void publishCatalogSnapshot(Product product, List<ProductVariant> variants) {
+        eventPublisher.publishEvent(buildCatalogSnapshot(product, variants));
+    }
+
+    @Override
+    public Optional<ProductCatalogSnapshotEvent> findActiveCatalogSnapshot(UUID productId) {
+        return productRepository.findByIdAndStatus(productId, ProductStatus.ACTIVE)
+                .map(product -> buildCatalogSnapshot(product, productVariantRepository.findAllByProductId(productId)));
+    }
+
+    @Override
+    public Page<UUID> listCatalogIds(Pageable pageable) {
+        return productRepository.findCatalogIds(pageable);
+    }
+
+    private ProductCatalogSnapshotEvent buildCatalogSnapshot(Product product, List<ProductVariant> variants) {
         List<ProductMediaSummary> media = mediaService.listProductMedia(product.getId());
         ProductMediaSummary cover = media.stream().filter(ProductMediaSummary::cover).findFirst().orElse(null);
         List<UUID> variantIds = variants.stream().map(ProductVariant::getId).toList();
@@ -758,7 +761,7 @@ public class ProductServiceImpl implements ProductService {
                         v.getId(), v.getSku(), v.getPrice(), v.getOptionLabels(), v.isActive()))
                 .toList();
 
-        publishAfterCommit(new ProductCatalogSnapshotEvent(
+        return new ProductCatalogSnapshotEvent(
                 product.getId(),
                 product.getShopId(),
                 product.getStatus(),
@@ -778,21 +781,10 @@ public class ProductServiceImpl implements ProductService {
                 shop != null ? shop.rating() : null,
                 eligibilityIssues.isEmpty(),
                 eligibilityIssues,
-                variantSnapshots
-        ));
-    }
-
-    private void publishAfterCommit(Object event) {
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            eventPublisher.publishEvent(event);
-            return;
-        }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                eventPublisher.publishEvent(event);
-            }
-        });
+                variantSnapshots,
+                product.getCategoryId(),
+                product.getCreatedAt()
+        );
     }
 
     private PagedResponse<ProductResponse> toPagedResponse(Page<Product> productPage) {
@@ -857,20 +849,65 @@ public class ProductServiceImpl implements ProductService {
      */
     @Override
     public List<ProductCardResponse> loadActiveProductCards(List<UUID> productIds) {
+        return loadActiveProductCards(productIds, new ProductSearchFilter(List.of(), null, null, null));
+    }
+
+    @Override
+    public ProductSearchFilter resolveSearchFilter(UUID categoryId, String brand, BigDecimal priceMin, BigDecimal priceMax) {
+        if (priceMin != null && priceMax != null && priceMin.compareTo(priceMax) > 0) {
+            throw new AppException(ErrorCode.INVALID_REQUEST);
+        }
+        List<UUID> categoryIds = categoryId == null ? List.of() : resolveCategorySubtree(categoryId);
+        return new ProductSearchFilter(categoryIds, brand, priceMin, priceMax);
+    }
+
+    private List<UUID> resolveCategorySubtree(UUID categoryId) {
+        List<UUID> categoryIds = categoryRepository.findSubtreeIds(categoryId);
+        if (categoryIds.isEmpty()) {
+            throw new AppException(ErrorCode.CATEGORY_NOT_FOUND);
+        }
+        return categoryIds;
+    }
+
+    @Override
+    public Page<UUID> searchActiveProductIds(String keyword, ProductSearchFilter filter, Pageable pageable) {
+        String query = keyword == null || keyword.isBlank() ? "" : keyword;
+        return productRepository.searchIds(ProductStatus.ACTIVE, filter.categoryIds().isEmpty(),
+                filter.categoryIds(), filter.brand(), filter.priceMin(), filter.priceMax(), query, pageable);
+    }
+
+    @Override
+    public List<UUID> filterActiveProductIds(List<UUID> productIds, ProductSearchFilter filter) {
+        return findOrderedActiveProducts(productIds, filter).stream().map(Product::getId).toList();
+    }
+
+    private List<Product> findOrderedActiveProducts(List<UUID> productIds, ProductSearchFilter filter) {
         if (productIds == null || productIds.isEmpty()) {
             return List.of();
         }
         List<Product> products = productRepository.findAllByIdInAndStatus(productIds, ProductStatus.ACTIVE);
-        if (products.isEmpty()) {
+        Map<UUID, Product> byId = products.stream()
+                .filter(p -> filter.categoryIds().isEmpty()
+                        || p.getCategoryId() != null && filter.categoryIds().contains(p.getCategoryId()))
+                .filter(p -> filter.brand() == null || filter.brand().equals(p.getBrand()))
+                .filter(p -> filter.priceMin() == null
+                        || p.getMinPrice() != null && p.getMinPrice().compareTo(filter.priceMin()) >= 0)
+                .filter(p -> filter.priceMax() == null
+                        || p.getMinPrice() != null && p.getMinPrice().compareTo(filter.priceMax()) <= 0)
+                .collect(Collectors.toMap(Product::getId, p -> p));
+        return productIds.stream()
+                .distinct()
+                .map(byId::get)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    @Override
+    public List<ProductCardResponse> loadActiveProductCards(List<UUID> productIds, ProductSearchFilter filter) {
+        List<Product> ordered = findOrderedActiveProducts(productIds, filter);
+        if (ordered.isEmpty()) {
             return List.of();
         }
-
-        // Preserve caller ordering (pgvector returns by relevance score)
-        Map<UUID, Product> byId = products.stream().collect(Collectors.toMap(Product::getId, p -> p));
-        List<Product> ordered = productIds.stream()
-                .map(byId::get)
-                .filter(java.util.Objects::nonNull)
-                .toList();
 
         List<UUID> ids = ordered.stream().map(Product::getId).toList();
         Map<UUID, List<ProductMediaSummary>> mediaMap = mediaService.listProductMediaByProductIds(ids);

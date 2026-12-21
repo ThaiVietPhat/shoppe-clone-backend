@@ -1,14 +1,16 @@
 package com.shopee.monolith.modules.search.service;
 
 import co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery;
+import co.elastic.clients.elasticsearch._types.FieldValue;
+import co.elastic.clients.elasticsearch._types.SortOrder;
+import co.elastic.clients.elasticsearch._types.SortOptions;
+import co.elastic.clients.elasticsearch._types.mapping.FieldType;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
-import com.shopee.monolith.common.response.PagedResponse;
+import com.shopee.monolith.modules.product.dto.internal.ProductSearchFilter;
 import com.shopee.monolith.modules.product.dto.response.ProductCardResponse;
-import com.shopee.monolith.modules.product.entity.Product;
-import com.shopee.monolith.modules.product.entity.ProductStatus;
-import com.shopee.monolith.modules.product.repository.ProductRepository;
 import com.shopee.monolith.modules.product.service.ProductService;
 import com.shopee.monolith.modules.search.document.ProductDocument;
+import com.shopee.monolith.modules.search.dto.SearchCandidates;
 import com.shopee.monolith.modules.search.dto.SearchRequest;
 import com.shopee.monolith.modules.search.dto.SearchResponse;
 import lombok.RequiredArgsConstructor;
@@ -38,22 +40,38 @@ public class SearchServiceImpl implements SearchService {
     // Optional: tests disable Elasticsearch autoconfiguration to speed up unrelated IT suites.
     private final ObjectProvider<ElasticsearchOperations> elasticsearchOperationsProvider;
     private final ProductService productService;
-    private final ProductRepository productRepository;
     private final com.shopee.monolith.common.observability.DemoMetrics demoMetrics;
 
     @Override
     public SearchResponse search(SearchRequest request) {
+        ProductSearchFilter filter = resolveFilter(request);
+        SearchCandidates candidates = findCandidates(request, filter);
+        List<ProductCardResponse> cards = productService.loadActiveProductCards(candidates.productIds(), filter);
+        return candidates.toResponse(cards);
+    }
+
+    @Override
+    public SearchCandidates findCandidates(SearchRequest request) {
+        return findCandidates(request, resolveFilter(request));
+    }
+
+    private ProductSearchFilter resolveFilter(SearchRequest request) {
+        return productService.resolveSearchFilter(
+                request.categoryId(), request.brand(), request.priceMin(), request.priceMax());
+    }
+
+    private SearchCandidates findCandidates(SearchRequest request, ProductSearchFilter filter) {
         try {
-            return searchViaElasticsearch(request);
+            return searchViaElasticsearch(request, filter);
         } catch (Exception ex) {
             log.warn("Elasticsearch unavailable — falling back to PostgreSQL search: {}", ex.getMessage());
-            return searchViaDatabase(request);
+            return searchViaDatabase(request, filter);
         }
     }
 
     // ===================== Elasticsearch path =====================
 
-    private SearchResponse searchViaElasticsearch(SearchRequest request) {
+    private SearchCandidates searchViaElasticsearch(SearchRequest request, ProductSearchFilter filter) {
         BoolQuery.Builder boolQuery = new BoolQuery.Builder();
 
         // Always filter to ACTIVE only
@@ -69,30 +87,48 @@ public class SearchServiceImpl implements SearchService {
             boolQuery.must(m -> m.matchAll(ma -> ma));
         }
 
-        // Brand filter
-        if (request.brand() != null && !request.brand().isBlank()) {
-            boolQuery.filter(f -> f.term(t -> t.field("brand").value(request.brand())));
+        // Category subtree and exact brand constraints
+        if (!filter.categoryIds().isEmpty()) {
+            List<FieldValue> categoryIds = filter.categoryIds().stream()
+                    .map(id -> FieldValue.of(id.toString())).toList();
+            boolQuery.filter(f -> f.terms(t -> t.field("categoryId").terms(v -> v.value(categoryIds))));
+        }
+
+        if (filter.brand() != null) {
+            boolQuery.filter(f -> f.term(t -> t.field("brand").value(filter.brand())));
         }
 
         // Price range filter
-        if (request.priceMin() != null || request.priceMax() != null) {
+        if (filter.priceMin() != null || filter.priceMax() != null) {
             boolQuery.filter(f -> f.range(r -> r.number(n -> {
                 var b = n.field("minPrice");
-                if (request.priceMin() != null) {
-                    b = b.gte(request.priceMin().doubleValue());
+                if (filter.priceMin() != null) {
+                    b = b.gte(filter.priceMin().doubleValue());
                 }
-                if (request.priceMax() != null) {
-                    b = b.lte(request.priceMax().doubleValue());
+                if (filter.priceMax() != null) {
+                    b = b.lte(filter.priceMax().doubleValue());
                 }
                 return b;
             })));
         }
 
         Query builtQuery = Query.of(q -> q.bool(boolQuery.build()));
-        Pageable pageable = buildEsPageable(request);
+        Pageable pageable = PageRequest.of(request.page(), Math.min(request.size(), 50));
+        SortOptions primarySort = switch (request.sort()) {
+            case "PRICE_ASC" -> SortOptions.of(
+                    s -> s.field(f -> f.field("minPrice").order(SortOrder.Asc)));
+            case "PRICE_DESC" -> SortOptions.of(
+                    s -> s.field(f -> f.field("minPrice").order(SortOrder.Desc)));
+            case "NEWEST" -> SortOptions.of(
+                    s -> s.field(f -> f.field("createdAt").order(SortOrder.Desc)));
+            default -> SortOptions.of(s -> s.score(v -> v.order(SortOrder.Desc)));
+        };
         NativeQuery nativeQuery = NativeQuery.builder()
                 .withQuery(builtQuery)
                 .withPageable(pageable)
+                .withTrackTotalHits(true)
+                .withSort(primarySort, SortOptions.of(s -> s.field(f -> f.field("productId.keyword").order(SortOrder.Asc)
+                        .unmappedType(FieldType.Keyword))))
                 .build();
 
         ElasticsearchOperations elasticsearchOperations = elasticsearchOperationsProvider.getIfAvailable();
@@ -104,61 +140,24 @@ public class SearchServiceImpl implements SearchService {
                 .map(h -> UUID.fromString(h.getContent().getProductId()))
                 .toList();
 
-        // Revalidate: load full cards from DB, filtering out stale ES entries (e.g. a product
-        // hard-deleted or unpublished after being indexed). Subtract those drops from the raw ES
-        // hit count so totalElements never overstates what a client can actually page through —
-        // otherwise a page can report e.g. totalElements=1 with an empty items list.
-        List<ProductCardResponse> cards = productService.loadActiveProductCards(productIds);
-        int staleOnThisPage = productIds.size() - cards.size();
+        // ES totals reflect the index snapshot; correct stale/duplicate hits observed on this page.
+        List<UUID> activeIds = productService.filterActiveProductIds(productIds, filter);
+        int staleOnThisPage = productIds.size() - activeIds.size();
         long totalHits = Math.max(0, hits.getTotalHits() - staleOnThisPage);
-        int totalPages = request.size() == 0 ? 0 : (int) Math.ceil((double) totalHits / request.size());
-
-        PagedResponse<ProductCardResponse> paged = PagedResponse.<ProductCardResponse>builder()
-                .items(cards)
-                .page(request.page())
-                .size(request.size())
-                // known: totalElements is corrected only for stale entries found on THIS page —
-                // stale entries on other pages still inflate the grand total; acceptable for demo scope
-                .totalElements(totalHits)
-                .totalPages(totalPages)
-                .last(request.page() >= totalPages - 1)
-                .build();
-
-        return SearchResponse.ok(paged);
+        return new SearchCandidates(activeIds, totalHits, pageable.getPageNumber(), pageable.getPageSize(), null);
     }
 
     // ===================== PostgreSQL fallback path =====================
 
-    private SearchResponse searchViaDatabase(SearchRequest request) {
-        // known: brand and price filters are dropped in DB fallback — only keyword and status are applied
+    private SearchCandidates searchViaDatabase(SearchRequest request, ProductSearchFilter filter) {
         Pageable pageable = buildDbPageable(request);
-        Page<Product> page;
-
-        String keyword = request.q();
-        if (keyword != null && !keyword.isBlank()) {
-            page = productRepository.findAllByStatusAndKeyword(ProductStatus.ACTIVE, keyword, pageable);
-        } else {
-            page = productRepository.findAllByStatus(ProductStatus.ACTIVE, pageable);
-        }
-
-        List<UUID> productIds = page.getContent().stream().map(Product::getId).toList();
-        List<ProductCardResponse> cards = productService.loadActiveProductCards(productIds);
-        PagedResponse<ProductCardResponse> paged = PagedResponse.from(page, cards);
+        Page<UUID> page = productService.searchActiveProductIds(request.q(), filter, pageable);
         demoMetrics.incrementSearchDegraded();
-        return SearchResponse.degraded(paged, DEGRADED_REASON_ES);
+        return new SearchCandidates(page.getContent(), page.getTotalElements(),
+                pageable.getPageNumber(), pageable.getPageSize(), DEGRADED_REASON_ES);
     }
 
     // ===================== Helpers =====================
-
-    private Pageable buildEsPageable(SearchRequest request) {
-        Sort sort = switch (request.sort()) {
-            case "PRICE_ASC" -> Sort.by(Sort.Direction.ASC, "minPrice");
-            case "PRICE_DESC" -> Sort.by(Sort.Direction.DESC, "minPrice");
-            case "NEWEST" -> Sort.by(Sort.Direction.DESC, "createdAt");
-            default -> Sort.unsorted(); // RELEVANCE — ES scores by default
-        };
-        return PageRequest.of(request.page(), Math.min(request.size(), 50), sort);
-    }
 
     private Pageable buildDbPageable(SearchRequest request) {
         Sort sort = switch (request.sort()) {
@@ -166,6 +165,6 @@ public class SearchServiceImpl implements SearchService {
             case "PRICE_DESC" -> Sort.by(Sort.Direction.DESC, "minPrice");
             default -> Sort.by(Sort.Direction.DESC, "createdAt");
         };
-        return PageRequest.of(request.page(), Math.min(request.size(), 50), sort);
+        return PageRequest.of(request.page(), Math.min(request.size(), 50), sort.and(Sort.by("id")));
     }
 }

@@ -63,7 +63,7 @@ Module boundaries are enforced by convention and tests:
 | Build | Maven |
 | Persistence | PostgreSQL 16, Flyway, JPA/Hibernate |
 | Cache / Cart / Blacklist | Redis |
-| Search | Elasticsearch 8.13, PostgreSQL fallback |
+| Search | Elasticsearch 9.2.0 (local Compose), PostgreSQL fallback |
 | AI / Semantic Search | Spring AI, Google Gemini, pgvector |
 | Security | Spring Security 7, JWT, refresh token rotation, CSRF cookie boundary, OAuth2 |
 | Realtime | WebSocket STOMP |
@@ -258,6 +258,8 @@ GET /actuator/prometheus
 11. Review delivered items: `POST /api/reviews`, `GET /api/products/{productId}/reviews`.
 12. Read notifications: `GET /api/notifications`, `POST /api/notifications/{notificationId}/read`.
 
+Both search endpoints accept optional `categoryId` (including descendants), `brand`, `priceMin`, and `priceMax`. Semantic search uses exact pgvector cosine retrieval with Gemini `gemini-embedding-001` (768 dimensions). For existing Elasticsearch documents created before category IDs and creation timestamps were indexed, perform a one-time catalog backfill by adding `--app.search.reindex-elasticsearch-on-startup=true` to the normal backend startup arguments.
+
 ### Seller Flow
 
 1. Login as seller.
@@ -289,7 +291,7 @@ Room membership is enforced for REST, SUBSCRIBE, and SEND paths.
 ### Payment and Failure-Mode Demos
 
 - Stop Elasticsearch: keyword search falls back to PostgreSQL LIKE and returns `degraded=true`.
-- Remove or invalidate Gemini API key: semantic search and recommendations use deterministic fallback behavior.
+- Remove or invalidate Gemini API key: semantic search returns an empty degraded response with `AI_PROVIDER_UNAVAILABLE`; recommendations retain their existing fallback behavior.
 - Replay a VNPay webhook: duplicate webhook is handled idempotently and increments `app.payment.webhook.duplicate`.
 - Let checkout/payment expire: timeout schedulers release reserved stock and emit scheduler metrics.
 

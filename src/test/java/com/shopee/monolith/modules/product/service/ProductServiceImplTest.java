@@ -870,11 +870,6 @@ class ProductServiceImplTest {
     @Test
     void listActiveProductsByCategoryShouldIncludeArrowSeparatedSubcategories() {
         UUID childId = UUID.randomUUID();
-        Category parentCat = Category.builder()
-                .id(categoryId)
-                .name("Điện tử")
-                .path("Điện tử")
-                .build();
         Category childCat = Category.builder()
                 .id(childId)
                 .parentId(categoryId)
@@ -891,9 +886,7 @@ class ProductServiceImplTest {
         Page<Product> productPage = new PageImpl<>(
                 List.of(childProduct), PageRequest.of(0, 20), 1);
 
-        when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(parentCat));
-        when(categoryRepository.findAllByPathStartingWith("Điện tử/")).thenReturn(List.of());
-        when(categoryRepository.findAllByPathStartingWith("Điện tử > ")).thenReturn(List.of(childCat));
+        when(categoryRepository.findSubtreeIds(categoryId)).thenReturn(List.of(categoryId, childId));
         when(productRepository.findAllByStatusAndCategoryIdIn(
                 any(), any(), any(Pageable.class))).thenReturn(productPage);
         when(productVariantRepository.findAllByProductIdIn(List.of(productId)))

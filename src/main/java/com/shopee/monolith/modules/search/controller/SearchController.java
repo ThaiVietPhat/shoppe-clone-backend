@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -70,16 +71,28 @@ public class SearchController {
 
     @Operation(
             summary = "Semantic product search",
-            description = "Embeds the query using Google Gemini text-embedding-004 and performs "
-                    + "pgvector cosine similarity search over indexed product embeddings. "
-                    + "Returns degraded=true when the AI provider is unavailable. "
+            description = "Embeds the query using Gemini gemini-embedding-001 (768 dimensions, RETRIEVAL_QUERY) "
+                    + "and performs exact pgvector cosine search with optional catalog filters. "
+                    + "Returns degraded=true when embedding or vector retrieval is unavailable. "
                     + "Results are always revalidated against live product state.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
-            description = "Semantic search results. degraded=true means AI provider was unavailable.")
+            description = "Semantic search results with degradation reason if embedding or vector retrieval fails.")
     @GetMapping("/products/semantic")
     public ApiResponse<SearchResponse> semanticSearch(
             @Parameter(description = "Natural language query", example = "stylish blue sneakers for running")
-            @RequestParam String q,
+            @RequestParam @NotBlank String q,
+
+            @Parameter(description = "Filter by category ID (subtree included)")
+            @RequestParam(required = false) UUID categoryId,
+
+            @Parameter(description = "Filter by brand")
+            @RequestParam(required = false) String brand,
+
+            @Parameter(description = "Minimum price filter")
+            @RequestParam(required = false) BigDecimal priceMin,
+
+            @Parameter(description = "Maximum price filter")
+            @RequestParam(required = false) BigDecimal priceMax,
 
             @Parameter(description = "Page index (0-indexed)")
             @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -87,6 +100,7 @@ public class SearchController {
             @Parameter(description = "Page size (max 50)")
             @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
 
-        return ApiResponse.success(semanticSearchService.search(q, page, size));
+        return ApiResponse.success(semanticSearchService.search(
+                new SearchRequest(q, categoryId, brand, priceMin, priceMax, "RELEVANCE", page, size)));
     }
 }

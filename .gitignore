@@ -4,7 +4,16 @@
 .cursor/
 .aider*
 .copilot/
+/.claude/
 CLAUDE.md
+/AGENTS.md
+/agent.md
+/codex.md
+
+# ==================== Local Thesis Files ====================
+/Roadmap_Khoa_luan_Semantic_Search_Spring_AI.md
+/study/
+/research/notes/
 
 # ==================== Build Output ====================
 target/

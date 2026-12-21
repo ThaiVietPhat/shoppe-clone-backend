@@ -6,9 +6,15 @@ import com.shopee.monolith.modules.search.repository.ProductEmbeddingRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.ai.embedding.Embedding;
+import org.springframework.ai.embedding.EmbeddingRequest;
+import org.springframework.ai.embedding.EmbeddingResponse;
+import org.springframework.ai.google.genai.text.GoogleGenAiTextEmbeddingOptions;
+import org.springframework.ai.google.genai.text.GoogleGenAiTextEmbeddingOptions.TaskType;
 import org.springframework.beans.factory.ObjectProvider;
 
 import java.math.BigDecimal;
@@ -17,6 +23,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -123,18 +130,26 @@ class EmbeddingIndexServiceTest {
     @Test
     void indexProductWhenProviderSucceedsShouldUpsertEmbedding() {
         float[] embedding = new float[768];
-        when(embeddingModel.embed(anyString())).thenReturn(embedding);
+        embedding[0] = 1f;
+        when(embeddingModel.call(any(EmbeddingRequest.class)))
+                .thenReturn(new EmbeddingResponse(List.of(new Embedding(embedding, 0))));
 
         ProductCatalogSnapshotEvent event = buildEvent("TV", "4K TV", "Electronics", "Samsung", Map.of());
 
         assertDoesNotThrow(() -> embeddingIndexService.indexProduct(event));
 
         verify(productEmbeddingRepository, times(1)).upsert(any(), anyString(), anyString(), any());
+        ArgumentCaptor<EmbeddingRequest> request = ArgumentCaptor.forClass(EmbeddingRequest.class);
+        verify(embeddingModel).call(request.capture());
+        var options = (GoogleGenAiTextEmbeddingOptions) request.getValue().getOptions();
+        assertEquals(TaskType.RETRIEVAL_DOCUMENT, options.getTaskType());
+        assertEquals("gemini-embedding-001", options.getModel());
+        assertEquals(768, options.getDimensions());
     }
 
     @Test
     void indexProductWhenProviderThrowsShouldRethrowForModulithReplay() {
-        when(embeddingModel.embed(anyString())).thenThrow(new RuntimeException("AI provider unavailable"));
+        when(embeddingModel.call(any(EmbeddingRequest.class))).thenThrow(new RuntimeException("AI provider unavailable"));
 
         ProductCatalogSnapshotEvent event = buildEvent("TV", "4K TV", "Electronics", "Samsung", Map.of());
 
@@ -148,7 +163,9 @@ class EmbeddingIndexServiceTest {
     @Test
     void indexProductWhenRepositoryThrowsShouldRethrowForModulithReplay() {
         float[] embedding = new float[768];
-        when(embeddingModel.embed(anyString())).thenReturn(embedding);
+        embedding[0] = 1f;
+        when(embeddingModel.call(any(EmbeddingRequest.class)))
+                .thenReturn(new EmbeddingResponse(List.of(new Embedding(embedding, 0))));
         doThrow(new RuntimeException("DB upsert failed"))
                 .when(productEmbeddingRepository).upsert(any(), anyString(), anyString(), any());
 
@@ -164,7 +181,7 @@ class EmbeddingIndexServiceTest {
 
         embeddingIndexService.indexProduct(event);
 
-        verify(embeddingModel, never()).embed(anyString());
+        verify(embeddingModel, never()).call(any(EmbeddingRequest.class));
         verify(productEmbeddingRepository, never()).upsert(any(), anyString(), anyString(), any());
     }
 
@@ -178,11 +195,11 @@ class EmbeddingIndexServiceTest {
     }
 
     @Test
-    void removeProductWhenRepositoryThrowsShouldNotPropagateException() {
+    void removeProductWhenRepositoryThrowsShouldRethrowForReplay() {
         doThrow(new RuntimeException("DB error"))
                 .when(productEmbeddingRepository).deleteById(productId);
 
-        assertDoesNotThrow(() -> embeddingIndexService.removeProduct(productId));
+        assertThrows(RuntimeException.class, () -> embeddingIndexService.removeProduct(productId));
     }
 
     // ===================== toVectorLiteral =====================
@@ -226,7 +243,9 @@ class EmbeddingIndexServiceTest {
                 null,
                 true,
                 List.of(),
-                List.of()
+                List.of(),
+                null,
+                null
         );
     }
 }

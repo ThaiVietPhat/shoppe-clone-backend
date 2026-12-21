@@ -2,25 +2,33 @@ package com.shopee.monolith.modules.search.service;
 
 import com.shopee.monolith.modules.product.entity.ProductStatus;
 import com.shopee.monolith.modules.product.event.ProductCatalogSnapshotEvent;
+import com.shopee.monolith.modules.search.document.ProductDocument;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.data.elasticsearch.core.IndexOperations;
+import org.springframework.data.elasticsearch.core.document.Document;
+import org.springframework.data.elasticsearch.core.mapping.IndexCoordinates;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -28,99 +36,96 @@ class SearchIndexServiceImplTest {
 
     @Mock
     private ElasticsearchOperations elasticsearchOperations;
-
     @Mock
     private ObjectProvider<ElasticsearchOperations> elasticsearchOperationsProvider;
+    @Mock
+    private IndexOperations indexOps;
 
-    private SearchIndexServiceImpl searchIndexService;
+    private SearchIndexServiceImpl service;
+    private final UUID productId = UUID.randomUUID();
 
     @BeforeEach
     void setUp() {
-        lenient().when(elasticsearchOperationsProvider.getIfAvailable()).thenReturn(elasticsearchOperations);
-        searchIndexService = new SearchIndexServiceImpl(elasticsearchOperationsProvider);
-    }
-
-    private final UUID productId = UUID.randomUUID();
-    private final UUID shopId = UUID.randomUUID();
-
-    // ===================== upsertDocument =====================
-
-    @Test
-    void upsertDocumentWhenIndexExistsShouldNotThrow() {
-        IndexOperations indexOps = mock(IndexOperations.class);
-        when(elasticsearchOperations.indexOps(any(Class.class))).thenReturn(indexOps);
-        when(indexOps.exists()).thenReturn(true);
-
-        assertDoesNotThrow(() -> searchIndexService.upsertDocument(buildEvent("Laptop", "Fast laptop")));
+        when(elasticsearchOperationsProvider.getIfAvailable()).thenReturn(elasticsearchOperations);
+        when(elasticsearchOperations.indexOps(ProductDocument.class)).thenReturn(indexOps);
+        service = new SearchIndexServiceImpl(elasticsearchOperationsProvider);
     }
 
     @Test
-    void upsertDocumentWhenIndexAbsentShouldCreateIndexAndNotThrow() {
-        IndexOperations indexOps = mock(IndexOperations.class);
-        when(elasticsearchOperations.indexOps(any(Class.class))).thenReturn(indexOps);
+    void upsertExistingIndexUpdatesMappingAndPersistsCategoryAndCreationTime() {
+        existingMapping();
+        UUID category = UUID.randomUUID();
+        Instant createdAt = Instant.parse("2026-08-28T12:00:00Z");
+
+        service.upsertDocument(event(category, createdAt));
+
+        ArgumentCaptor<ProductDocument> document = ArgumentCaptor.forClass(ProductDocument.class);
+        verify(elasticsearchOperations).save(document.capture(), eq(IndexCoordinates.of("products")));
+        assertEquals(category.toString(), document.getValue().getCategoryId());
+        assertEquals(createdAt, document.getValue().getCreatedAt());
+        verify(indexOps).putMapping(any(Document.class));
+    }
+
+    @Test
+    void missingIndexIsCreatedWithMapping() {
         when(indexOps.exists()).thenReturn(false);
+        when(indexOps.createWithMapping()).thenReturn(true);
 
-        assertDoesNotThrow(() -> searchIndexService.upsertDocument(buildEvent("Phone", "Smart phone")));
+        assertDoesNotThrow(() -> service.upsertDocument(event(null, null)));
+        verify(indexOps).createWithMapping();
     }
 
     @Test
-    void upsertDocumentWhenSaveThrowsShouldNotPropagateException() {
-        IndexOperations indexOps = mock(IndexOperations.class);
-        when(elasticsearchOperations.indexOps(any(Class.class))).thenReturn(indexOps);
+    void saveFailurePropagatesSoPublicationCanRetry() {
+        existingMapping();
+        doThrow(new IllegalStateException("ES unavailable"))
+                .when(elasticsearchOperations).save(any(ProductDocument.class), any(IndexCoordinates.class));
+
+        assertThrows(IllegalStateException.class, () -> service.upsertDocument(event(null, null)));
+    }
+
+    @Test
+    void indexCheckFailurePropagates() {
+        when(indexOps.exists()).thenThrow(new IllegalStateException("ES unavailable"));
+        assertThrows(IllegalStateException.class, () -> service.upsertDocument(event(null, null)));
+    }
+
+    @Test
+    void unsuccessfulMappingUpdatePropagates() {
         when(indexOps.exists()).thenReturn(true);
-        doThrow(new RuntimeException("ES unavailable"))
-                .when(elasticsearchOperations).save(any(), any());
+        when(indexOps.createMapping()).thenReturn(Document.create());
+        when(indexOps.putMapping(any(Document.class))).thenReturn(false);
 
-        assertDoesNotThrow(() -> searchIndexService.upsertDocument(buildEvent("TV", "4K TV")));
+        assertThrows(IllegalStateException.class, () -> service.upsertDocument(event(null, null)));
+        verify(elasticsearchOperations, never()).save(any(ProductDocument.class), any(IndexCoordinates.class));
     }
 
     @Test
-    void upsertDocumentWhenIndexCheckThrowsShouldNotPropagateException() {
-        IndexOperations indexOps = mock(IndexOperations.class);
-        when(elasticsearchOperations.indexOps(any(Class.class))).thenReturn(indexOps);
-        doThrow(new RuntimeException("ES down")).when(indexOps).exists();
-
-        assertDoesNotThrow(() -> searchIndexService.upsertDocument(buildEvent("Camera", "Digital camera")));
+    void removalFromMissingIndexIsIdempotent() {
+        when(indexOps.exists()).thenReturn(false);
+        assertDoesNotThrow(() -> service.deleteDocument(productId));
+        verify(elasticsearchOperations, never()).delete(any(String.class), any(IndexCoordinates.class));
     }
 
     @Test
-    void upsertDocumentWhenNullFieldsShouldNotThrow() {
-        IndexOperations indexOps = mock(IndexOperations.class);
-        when(elasticsearchOperations.indexOps(any(Class.class))).thenReturn(indexOps);
+    void removalFailurePropagates() {
         when(indexOps.exists()).thenReturn(true);
+        doThrow(new IllegalStateException("ES delete failed"))
+                .when(elasticsearchOperations).delete(any(String.class), any(IndexCoordinates.class));
 
-        ProductCatalogSnapshotEvent eventWithNulls = new ProductCatalogSnapshotEvent(
-                productId, null, ProductStatus.ACTIVE, "Product",
-                null, null, null, null, null,
-                BigDecimal.valueOf(100), BigDecimal.valueOf(100),
-                null, null, null, null, null, null, true, List.of(), List.of());
-
-        assertDoesNotThrow(() -> searchIndexService.upsertDocument(eventWithNulls));
+        assertThrows(IllegalStateException.class, () -> service.deleteDocument(productId));
     }
 
-    // ===================== deleteDocument =====================
-
-    @Test
-    void deleteDocumentShouldNotThrow() {
-        assertDoesNotThrow(() -> searchIndexService.deleteDocument(productId));
+    private void existingMapping() {
+        when(indexOps.exists()).thenReturn(true);
+        when(indexOps.createMapping()).thenReturn(Document.create());
+        when(indexOps.putMapping(any(Document.class))).thenReturn(true);
     }
 
-    @Test
-    void deleteDocumentWhenDeleteThrowsShouldNotPropagateException() {
-        doThrow(new RuntimeException("ES delete failed"))
-                .when(elasticsearchOperations)
-                .delete(any(String.class), any(org.springframework.data.elasticsearch.core.mapping.IndexCoordinates.class));
-
-        assertDoesNotThrow(() -> searchIndexService.deleteDocument(productId));
-    }
-
-    // ===================== Helpers =====================
-
-    private ProductCatalogSnapshotEvent buildEvent(String name, String description) {
-        return new ProductCatalogSnapshotEvent(
-                productId, shopId, ProductStatus.ACTIVE, name, description,
-                "Electronics", "Brand", "SKU-001", Map.of(),
-                BigDecimal.valueOf(100), BigDecimal.valueOf(200),
-                null, null, null, null, "Test Shop", null, true, List.of(), List.of());
+    private ProductCatalogSnapshotEvent event(UUID category, Instant createdAt) {
+        return new ProductCatalogSnapshotEvent(productId, UUID.randomUUID(), ProductStatus.ACTIVE,
+                "Product", "Description", "Electronics", "Brand", "SKU", Map.of(),
+                BigDecimal.TEN, BigDecimal.TEN, null, null, null, null,
+                "Shop", null, true, List.of(), List.of(), category, createdAt);
     }
 }

@@ -1,242 +1,247 @@
 package com.shopee.monolith.modules.search.service;
 
-import com.shopee.monolith.common.response.PagedResponse;
+import com.shopee.monolith.common.exception.AppException;
+import com.shopee.monolith.modules.product.dto.internal.ProductSearchFilter;
 import com.shopee.monolith.modules.product.dto.response.ProductCardResponse;
-import com.shopee.monolith.modules.product.entity.ProductStatus;
 import com.shopee.monolith.modules.product.service.ProductService;
+import com.shopee.monolith.modules.search.dto.SearchCandidates;
+import com.shopee.monolith.modules.search.dto.SearchRequest;
 import com.shopee.monolith.modules.search.dto.SearchResponse;
 import com.shopee.monolith.modules.search.repository.ProductEmbeddingRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.ai.embedding.Embedding;
 import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.ai.embedding.EmbeddingRequest;
+import org.springframework.ai.embedding.EmbeddingResponse;
+import org.springframework.ai.google.genai.text.GoogleGenAiTextEmbeddingOptions;
+import org.springframework.ai.google.genai.text.GoogleGenAiTextEmbeddingOptions.TaskType;
 import org.springframework.beans.factory.ObjectProvider;
 
 import java.math.BigDecimal;
-import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/**
- * Unit tests for SemanticSearchServiceImpl.
- * Verifies: happy-path ordering, manual pagination, AI-provider-down degradation.
- */
 @ExtendWith(MockitoExtension.class)
 class SemanticSearchServiceTest {
 
     @Mock
     private EmbeddingModel embeddingModel;
-
     @Mock
     private ObjectProvider<EmbeddingModel> embeddingModelProvider;
-
     @Mock
     private ProductEmbeddingRepository productEmbeddingRepository;
-
     @Mock
     private ProductService productService;
-
     @Mock
     private com.shopee.monolith.common.observability.DemoMetrics demoMetrics;
 
-    private SemanticSearchServiceImpl semanticSearchService;
+    private SemanticSearchService service;
+    private final ProductSearchFilter noFilter = new ProductSearchFilter(List.of(), null, null, null);
 
     @BeforeEach
     void setUp() {
         lenient().when(embeddingModelProvider.getIfAvailable()).thenReturn(embeddingModel);
-        semanticSearchService = new SemanticSearchServiceImpl(
+        lenient().when(productService.resolveSearchFilter(null, null, null, null)).thenReturn(noFilter);
+        service = new SemanticSearchServiceImpl(
                 embeddingModelProvider, productEmbeddingRepository, productService, demoMetrics);
     }
 
-    // ===================== Happy path =====================
-
     @Test
-    void searchWhenProviderSucceedsShouldReturnNonDegradedResponse() {
-        float[] embedding = new float[768];
-        UUID id1 = UUID.randomUUID();
-        UUID id2 = UUID.randomUUID();
+    void exactSearchWithCompatibleQueryEmbeddingPreservesRank() {
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        mockValidEmbedding();
+        mockTotal(2);
+        mockExactPage(10, 0, List.of(second, first));
+        when(productService.loadActiveProductCards(List.of(second, first), noFilter))
+                .thenReturn(List.of(card(second), card(first)));
 
-        when(embeddingModel.embed(anyString())).thenReturn(embedding);
-        when(productEmbeddingRepository.findSimilarProductIdStrings(anyString(), anyInt()))
-                .thenReturn(List.of(id1.toString(), id2.toString()));
-        when(productService.loadActiveProductCards(any()))
-                .thenReturn(List.of(buildCard(id1, "Laptop"), buildCard(id2, "Phone")));
+        SearchResponse response = service.search("wireless earbuds", 0, 10);
 
-        SearchResponse response = semanticSearchService.search("fast laptop", 0, 10);
-
-        assertFalse(response.degraded(), "Should not be degraded when AI provider succeeds");
-        assertEquals(2, response.products().items().size());
+        assertFalse(response.degraded());
+        assertEquals(List.of(second, first), response.products().items().stream().map(ProductCardResponse::id).toList());
         assertEquals(2, response.products().totalElements());
+        ArgumentCaptor<EmbeddingRequest> request = ArgumentCaptor.forClass(EmbeddingRequest.class);
+        verify(embeddingModel).call(request.capture());
+        assertEquals(List.of("wireless earbuds"), request.getValue().getInstructions());
+        var options = (GoogleGenAiTextEmbeddingOptions) request.getValue().getOptions();
+        assertEquals("gemini-embedding-001", options.getModel());
+        assertEquals(768, options.getDimensions());
+        assertEquals(TaskType.RETRIEVAL_QUERY, options.getTaskType());
     }
 
     @Test
-    void searchShouldPassQueryTextToEmbeddingModel() {
-        float[] embedding = new float[768];
-        when(embeddingModel.embed("wireless earbuds")).thenReturn(embedding);
-        when(productEmbeddingRepository.findSimilarProductIdStrings(anyString(), anyInt()))
-                .thenReturn(Collections.emptyList());
-        when(productService.loadActiveProductCards(any())).thenReturn(List.of());
-
-        semanticSearchService.search("wireless earbuds", 0, 10);
-
-        verify(embeddingModel).embed("wireless earbuds");
-    }
-
-    @Test
-    void searchShouldRevalidateWithProductService() {
-        float[] embedding = new float[768];
+    void paginationUsesExactGlobalCountAndSqlOffset() {
         UUID id = UUID.randomUUID();
+        mockValidEmbedding();
+        mockTotal(5);
+        mockExactPage(2, 4, List.of(id));
+        when(productService.loadActiveProductCards(List.of(id), noFilter)).thenReturn(List.of(card(id)));
 
-        when(embeddingModel.embed(anyString())).thenReturn(embedding);
-        when(productEmbeddingRepository.findSimilarProductIdStrings(anyString(), anyInt()))
-                .thenReturn(List.of(id.toString()));
-        when(productService.loadActiveProductCards(List.of(id))).thenReturn(List.of(buildCard(id, "TV")));
-
-        SearchResponse response = semanticSearchService.search("television", 0, 10);
-
-        verify(productService).loadActiveProductCards(List.of(id));
-        assertFalse(response.degraded());
-    }
-
-    // ===================== Manual pagination =====================
-
-    @Test
-    void searchWithPaginationShouldReturnCorrectPageSlice() {
-        float[] embedding = new float[768];
-        List<UUID> ids = List.of(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
-        List<ProductCardResponse> cards = ids.stream()
-                .map(id -> buildCard(id, "Product " + id))
-                .toList();
-
-        when(embeddingModel.embed(anyString())).thenReturn(embedding);
-        when(productEmbeddingRepository.findSimilarProductIdStrings(anyString(), anyInt()))
-                .thenReturn(ids.stream().map(UUID::toString).toList());
-        when(productService.loadActiveProductCards(any())).thenReturn(cards);
-
-        // Request page 1, size 2 → should return only item index 2
-        SearchResponse response = semanticSearchService.search("query", 1, 2);
+        SearchResponse response = service.search("query", 2, 2);
 
         assertFalse(response.degraded());
-        assertEquals(1, response.products().items().size(), "Page 1 with size 2 from 3 items should return 1 item");
-        assertEquals(1, response.products().page());
-        assertEquals(2, response.products().size());
+        assertEquals(List.of(id), response.products().items().stream().map(ProductCardResponse::id).toList());
+        assertEquals(5, response.products().totalElements());
+        assertEquals(3, response.products().totalPages());
+        assertTrue(response.products().last());
     }
 
     @Test
-    void searchWithPageBeyondResultsShouldReturnEmptyPage() {
-        float[] embedding = new float[768];
-        UUID id = UUID.randomUUID();
+    void pageBeyondResultsIsEmptyWithStableTotal() {
+        mockValidEmbedding();
+        mockTotal(3);
 
-        when(embeddingModel.embed(anyString())).thenReturn(embedding);
-        when(productEmbeddingRepository.findSimilarProductIdStrings(anyString(), anyInt()))
-                .thenReturn(List.of(id.toString()));
-        when(productService.loadActiveProductCards(any())).thenReturn(List.of(buildCard(id, "Product")));
-
-        // Page 5 is way beyond the single result
-        SearchResponse response = semanticSearchService.search("query", 5, 10);
+        SearchResponse response = service.search("query", Integer.MAX_VALUE, 50);
 
         assertFalse(response.degraded());
-        assertTrue(response.products().items().isEmpty(), "Page beyond results should be empty");
+        assertTrue(response.products().items().isEmpty());
+        assertEquals(3, response.products().totalElements());
+        verify(productEmbeddingRepository, never()).findExactProductIds(
+                anyString(), anyString(), anyString(), any(), any(), any(), anyInt(), anyLong());
     }
 
     @Test
-    void searchSizeShouldBeCappedAt50() {
-        float[] embedding = new float[768];
-        when(embeddingModel.embed(anyString())).thenReturn(embedding);
-        when(productEmbeddingRepository.findSimilarProductIdStrings(anyString(), anyInt()))
-                .thenReturn(Collections.emptyList());
-        when(productService.loadActiveProductCards(any())).thenReturn(List.of());
+    void emptyIndexAndClampedSize() {
+        mockValidEmbedding();
+        mockTotal(0);
 
-        SearchResponse response = semanticSearchService.search("query", 0, 200);
+        SearchResponse response = service.search("query", 0, 200);
 
-        // Should not throw; clamped to 50 internally
-        assertNotNull(response);
+        assertFalse(response.degraded());
         assertEquals(50, response.products().size());
+        assertTrue(response.products().last());
     }
 
-    // ===================== AI provider degradation =====================
+    @Test
+    void approximateCandidatesUseSameEligibilityFiltersAndRemainOrdered() {
+        UUID category = UUID.randomUUID();
+        UUID child = UUID.randomUUID();
+        UUID id = UUID.randomUUID();
+        BigDecimal min = BigDecimal.TEN;
+        ProductSearchFilter filter = new ProductSearchFilter(List.of(category, child), "Brand", min, null);
+        String categories = "{" + category + "," + child + "}";
+        when(productService.resolveSearchFilter(category, "Brand", min, null)).thenReturn(filter);
+        mockValidEmbedding();
+        when(productEmbeddingRepository.countEligible("gemini-embedding-001", categories, "Brand", min, null))
+                .thenReturn(12L);
+        when(productEmbeddingRepository.findApproximateProductIds(
+                anyString(), eq("gemini-embedding-001"), eq(categories), eq("Brand"), eq(min), isNull(), eq(5)))
+                .thenReturn(List.of(id.toString()));
+        when(productService.filterActiveProductIds(List.of(id), filter)).thenReturn(List.of(id));
+
+        SearchCandidates candidates = service.findApproximateCandidates(
+                new SearchRequest("query", category, "Brand", min, null, null, 0, 5));
+
+        assertFalse(candidates.degraded());
+        assertEquals(List.of(id), candidates.productIds());
+        assertEquals(12, candidates.totalElements());
+    }
 
     @Test
-    void searchWhenEmbeddingModelThrowsShouldReturnDegradedEmptyResponse() {
-        when(embeddingModel.embed(anyString())).thenThrow(new RuntimeException("Gemini API unavailable"));
+    void blankQueryAndApproximateOffsetAreInvalid() {
+        assertThrows(AppException.class, () -> service.search(" ", 0, 10));
+        assertThrows(AppException.class, () -> service.findApproximateCandidates(
+                new SearchRequest("query", null, null, null, null, null, 1, 10)));
+        verifyNoInteractions(embeddingModel, productEmbeddingRepository);
+    }
 
-        SearchResponse response = semanticSearchService.search("laptop", 0, 10);
+    @Test
+    void providerFailureReturnsDegradedEmptyPage() {
+        when(embeddingModel.call(any(EmbeddingRequest.class))).thenThrow(new RuntimeException("Gemini unavailable"));
 
-        assertTrue(response.degraded(), "Should be degraded when AI provider throws");
+        SearchResponse response = service.search("query", 2, 5);
+
+        assertTrue(response.degraded());
         assertEquals("AI_PROVIDER_UNAVAILABLE", response.degradedReason());
-        assertTrue(response.products().items().isEmpty(), "Degraded response should have empty items");
-        assertEquals(0, response.products().totalElements());
+        assertTrue(response.products().items().isEmpty());
+        assertEquals(2, response.products().page());
+        assertEquals(5, response.products().size());
+        verifyNoInteractions(productEmbeddingRepository);
+        verify(demoMetrics).incrementAiFallback();
     }
 
     @Test
-    void searchWhenEmbeddingModelThrowsShouldNotCallProductService() {
-        when(embeddingModel.embed(anyString())).thenThrow(new RuntimeException("Timeout"));
-
-        SearchResponse response = semanticSearchService.search("query", 0, 10);
-
-        assertTrue(response.degraded());
-        verify(productService, never()).loadActiveProductCards(any());
+    void missingProviderReturnsDegradedResponse() {
+        when(embeddingModelProvider.getIfAvailable()).thenReturn(null);
+        assertEquals("AI_PROVIDER_UNAVAILABLE", service.search("query", 0, 10).degradedReason());
+        verifyNoInteractions(productEmbeddingRepository);
     }
 
     @Test
-    void searchWhenEmbeddingModelThrowsShouldNotPropagateException() {
-        when(embeddingModel.embed(anyString())).thenThrow(new RuntimeException("Fatal AI error"));
-
-        // Must not throw
-        assertNotNull(semanticSearchService.search("query", 0, 10));
+    void wrongDimensionIsRejectedBeforeVectorSearch() {
+        when(embeddingModel.call(any(EmbeddingRequest.class)))
+                .thenReturn(new EmbeddingResponse(List.of(new Embedding(new float[]{1f, 2f}, 0))));
+        assertEquals("AI_PROVIDER_UNAVAILABLE", service.search("query", 0, 10).degradedReason());
+        verifyNoInteractions(productEmbeddingRepository);
     }
 
     @Test
-    void searchWhenRepositoryThrowsAfterEmbedShouldReturnDegradedResponse() {
-        float[] embedding = new float[768];
-        when(embeddingModel.embed(anyString())).thenReturn(embedding);
-        when(productEmbeddingRepository.findSimilarProductIdStrings(anyString(), anyInt()))
-                .thenThrow(new RuntimeException("pgvector query failed"));
-
-        SearchResponse response = semanticSearchService.search("query", 0, 10);
-
-        assertTrue(response.degraded());
-        assertEquals("AI_PROVIDER_UNAVAILABLE", response.degradedReason());
+    void vectorFailureHasDistinctDegradedReason() {
+        mockValidEmbedding();
+        when(productEmbeddingRepository.countEligible("gemini-embedding-001", "{}", null, null, null))
+                .thenThrow(new RuntimeException("Database unavailable"));
+        assertEquals("VECTOR_SEARCH_UNAVAILABLE", service.search("query", 0, 10).degradedReason());
     }
 
     @Test
-    void searchDegradedResponseShouldHaveCorrectPageMetadata() {
-        when(embeddingModel.embed(anyString())).thenThrow(new RuntimeException("Down"));
+    void candidateRevalidationDropsStaleIds() {
+        UUID active = UUID.randomUUID();
+        UUID stale = UUID.randomUUID();
+        mockValidEmbedding();
+        mockTotal(2);
+        when(productEmbeddingRepository.findExactProductIds(
+                anyString(), eq("gemini-embedding-001"), eq("{}"), isNull(), isNull(), isNull(), eq(10), eq(0L)))
+                .thenReturn(List.of(stale.toString(), active.toString()));
+        when(productService.filterActiveProductIds(List.of(stale, active), noFilter)).thenReturn(List.of(active));
 
-        SearchResponse response = semanticSearchService.search("query", 2, 5);
+        SearchCandidates candidates = service.findCandidates(
+                new SearchRequest("query", null, null, null, null, null, 0, 10));
 
-        assertTrue(response.degraded());
-        PagedResponse<ProductCardResponse> paged = response.products();
-        assertEquals(2, paged.page());
-        assertEquals(5, paged.size());
-        assertEquals(0, paged.totalElements());
-        assertEquals(0, paged.totalPages());
-        assertTrue(paged.last());
+        assertEquals(List.of(active), candidates.productIds());
+        assertEquals(1, candidates.totalElements());
     }
 
-    // ===================== Helpers =====================
+    private void mockValidEmbedding() {
+        float[] vector = new float[768];
+        vector[0] = 1f;
+        when(embeddingModel.call(any(EmbeddingRequest.class)))
+                .thenReturn(new EmbeddingResponse(List.of(new Embedding(vector, 0))));
+    }
 
-    private ProductCardResponse buildCard(UUID productId, String name) {
-        return ProductCardResponse.builder()
-                .id(productId)
-                .name(name)
-                .status(ProductStatus.ACTIVE)
-                .minPrice(BigDecimal.valueOf(100))
-                .maxPrice(BigDecimal.valueOf(100))
-                .build();
+    private void mockTotal(long total) {
+        when(productEmbeddingRepository.countEligible("gemini-embedding-001", "{}", null, null, null)).thenReturn(total);
+    }
+
+    private void mockExactPage(int size, long offset, List<UUID> ids) {
+        when(productEmbeddingRepository.findExactProductIds(
+                anyString(), eq("gemini-embedding-001"), eq("{}"), isNull(), isNull(), isNull(), eq(size), eq(offset)))
+                .thenReturn(ids.stream().map(UUID::toString).toList());
+        when(productService.filterActiveProductIds(ids, noFilter)).thenReturn(ids);
+    }
+
+    private ProductCardResponse card(UUID id) {
+        return ProductCardResponse.builder().id(id).build();
     }
 }

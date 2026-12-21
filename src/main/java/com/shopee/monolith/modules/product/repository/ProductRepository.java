@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -39,6 +40,28 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     Page<Product> findAllByStatusAndCategoryIdIn(ProductStatus status, List<UUID> categoryIds, Pageable pageable);
 
     List<Product> findAllByIdInAndStatus(List<UUID> ids, ProductStatus status);
+
+    @Query("""
+            SELECT p.id FROM Product p WHERE p.status = :status
+                AND (:allCategories = true OR p.categoryId IN :categoryIds)
+                AND (:brand IS NULL OR p.brand = :brand)
+                AND (:priceMin IS NULL OR p.minPrice >= :priceMin)
+                AND (:priceMax IS NULL OR p.minPrice <= :priceMax)
+                AND (:keyword = '' OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                    OR LOWER(p.description) LIKE LOWER(CONCAT('%', :keyword, '%')))
+            """)
+    Page<UUID> searchIds(
+            @Param("status") ProductStatus status,
+            @Param("allCategories") boolean allCategories,
+            @Param("categoryIds") List<UUID> categoryIds,
+            @Param("brand") String brand,
+            @Param("priceMin") BigDecimal priceMin,
+            @Param("priceMax") BigDecimal priceMax,
+            @Param("keyword") String keyword,
+            Pageable pageable);
+
+    @Query("SELECT p.id FROM Product p")
+    Page<UUID> findCatalogIds(Pageable pageable);
 
     /**
      * Fallback text search: name or description contains keyword (case-insensitive).

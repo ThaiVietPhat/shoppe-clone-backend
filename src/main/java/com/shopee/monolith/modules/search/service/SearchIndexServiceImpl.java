@@ -22,6 +22,8 @@ public class SearchIndexServiceImpl implements SearchIndexService {
 
     private static final IndexCoordinates PRODUCTS_INDEX = IndexCoordinates.of("products");
 
+    private boolean mappingReady;
+
     @Override
     public void upsertDocument(ProductCatalogSnapshotEvent event) {
         try {
@@ -32,6 +34,7 @@ public class SearchIndexServiceImpl implements SearchIndexService {
                     .name(event.name())
                     .description(event.description())
                     .categoryPath(event.categoryPath())
+                    .categoryId(event.categoryId() != null ? event.categoryId().toString() : null)
                     .brand(event.brand())
                     .attributes(event.attributes())
                     .minPrice(event.minPrice())
@@ -42,22 +45,27 @@ public class SearchIndexServiceImpl implements SearchIndexService {
                     .coverImageUrl(event.coverImageUrl())
                     .coverMediaId(event.coverMediaId() != null ? event.coverMediaId().toString() : null)
                     .status(event.status() != null ? event.status().name() : null)
-                    .createdAt(null)
+                    .createdAt(event.createdAt())
                     .build();
             elasticsearchOperations.save(doc, PRODUCTS_INDEX);
             log.debug("ES upsert OK productId={}", event.productId());
         } catch (Exception ex) {
             log.warn("ES upsert failed productId={} — will retry via publication replay", event.productId(), ex);
+            throw ex;
         }
     }
 
     @Override
     public void deleteDocument(UUID productId) {
         try {
-            requireElasticsearch().delete(productId.toString(), PRODUCTS_INDEX);
+            ElasticsearchOperations operations = requireElasticsearch();
+            if (operations.indexOps(ProductDocument.class).exists()) {
+                operations.delete(productId.toString(), PRODUCTS_INDEX);
+            }
             log.debug("ES delete OK productId={}", productId);
         } catch (Exception ex) {
             log.warn("ES delete failed productId={} — will retry via publication replay", productId, ex);
+            throw ex;
         }
     }
 
@@ -69,14 +77,16 @@ public class SearchIndexServiceImpl implements SearchIndexService {
         return operations;
     }
 
-    private void ensureIndex(ElasticsearchOperations elasticsearchOperations) {
+    private synchronized void ensureIndex(ElasticsearchOperations elasticsearchOperations) {
         IndexOperations indexOps = elasticsearchOperations.indexOps(ProductDocument.class);
-        try {
-            if (!indexOps.exists()) {
-                indexOps.createWithMapping();
+        if (!indexOps.exists()) {
+            mappingReady = false;
+            if (!indexOps.createWithMapping()) {
+                throw new IllegalStateException("Could not create products index");
             }
-        } catch (Exception ex) {
-            log.warn("ES index check/create failed — proceeding anyway", ex);
+        } else if (!mappingReady && !indexOps.putMapping(indexOps.createMapping())) {
+            throw new IllegalStateException("Could not update products index mapping");
         }
+        mappingReady = true;
     }
 }

@@ -12,8 +12,7 @@ public interface EmbeddingIndexService {
 
     /**
      * Generates and upserts a pgvector embedding for the product described in the snapshot.
-     * If the AI provider is unavailable, logs a warning and returns gracefully
-     * — the publication log will trigger a replay.
+     * Propagates provider or persistence failures so the publication remains retryable.
      */
     void indexProduct(ProductCatalogSnapshotEvent event);
 

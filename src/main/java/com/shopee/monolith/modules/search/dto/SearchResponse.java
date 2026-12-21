@@ -6,8 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * Wrapper around a paged product card list with a degraded indicator.
- * When {@code degraded=true} the results come from the PostgreSQL fallback
- * (Elasticsearch was unavailable); quality may be lower than normal ES scoring.
+ * When {@code degraded=true} the reason identifies the unavailable retrieval dependency.
  */
 @Schema(description = "Search result envelope with degraded-mode indicator")
 public record SearchResponse(
@@ -15,8 +14,7 @@ public record SearchResponse(
         @Schema(description = "Paged list of matching product cards")
         PagedResponse<ProductCardResponse> products,
 
-        @Schema(description = "True when results are served from the PostgreSQL fallback "
-                + "because Elasticsearch was unavailable.", example = "false")
+        @Schema(description = "True when a search dependency failed and results are degraded.", example = "false")
         boolean degraded,
 
         @Schema(description = "Human-readable reason for degraded mode, null when degraded=false",

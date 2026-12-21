@@ -3,10 +3,8 @@ package com.shopee.monolith.modules.search.event;
 import com.shopee.monolith.modules.product.entity.ProductStatus;
 import com.shopee.monolith.modules.product.event.ProductCatalogSnapshotEvent;
 import com.shopee.monolith.modules.product.event.ProductListingStatusChangedEvent;
-import com.shopee.monolith.modules.search.service.EmbeddingIndexService;
-import com.shopee.monolith.modules.search.service.SearchIndexService;
+import com.shopee.monolith.modules.search.service.ProductSearchIndexSyncService;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -15,52 +13,48 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * Listens to product catalog events and drives both Elasticsearch index and
- * pgvector embedding index updates idempotently after business transaction commit.
- *
- * <p>Both handlers run {@code @Async} on the shared event executor and open
- * their own {@code REQUIRES_NEW} transaction when DB access is needed.
- * Failures are logged and left for Spring Modulith publication replay — they do
- * NOT propagate back to the publishing transaction.
+ * Independent AFTER_COMMIT publications allow Elasticsearch and embedding
+ * synchronization to succeed or be replayed separately after a failure.
  */
 @Component
 @RequiredArgsConstructor
-@Slf4j
 public class ProductCatalogEventListener {
 
-    private final SearchIndexService searchIndexService;
-    private final EmbeddingIndexService embeddingIndexService;
+    private final ProductSearchIndexSyncService indexSyncService;
 
-    /**
-     * Handles full catalog snapshot: upsert ES document + re-index pgvector embedding.
-     * Fired on product create, update, publish, unpublish and delete (with status in payload).
-     */
+    // Retain the existing listener identity so previously failed embedding publications can replay.
     @Async("eventTaskExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onProductCatalogSnapshot(ProductCatalogSnapshotEvent event) {
-        log.debug("ProductCatalogSnapshotEvent productId={} status={}", event.productId(), event.status());
-        if (event.status() == ProductStatus.ACTIVE) {
-            searchIndexService.upsertDocument(event);
-            embeddingIndexService.indexProduct(event);
-        } else {
-            searchIndexService.deleteDocument(event.productId());
-            embeddingIndexService.removeProduct(event.productId());
-        }
+        indexSyncService.syncEmbedding(event.productId());
+    }
+
+    @Async("eventTaskExecutor")
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onCatalogSnapshotForElasticsearch(ProductCatalogSnapshotEvent event) {
+        indexSyncService.syncElasticsearch(event.productId());
     }
 
     /**
-     * Handles listing status change: removes document from ES and pgvector when
-     * product becomes INACTIVE or DELETED (without a full snapshot payload).
+     * Replay of a listing-status event refreshes current state before applying a change.
      */
     @Async("eventTaskExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onProductListingStatusChanged(ProductListingStatusChangedEvent event) {
-        log.debug("ProductListingStatusChangedEvent productId={} newStatus={}", event.productId(), event.newStatus());
         if (event.newStatus() != ProductStatus.ACTIVE) {
-            searchIndexService.deleteDocument(event.productId());
-            embeddingIndexService.removeProduct(event.productId());
+            indexSyncService.syncEmbedding(event.productId());
+        }
+    }
+
+    @Async("eventTaskExecutor")
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onListingStatusForElasticsearch(ProductListingStatusChangedEvent event) {
+        if (event.newStatus() != ProductStatus.ACTIVE) {
+            indexSyncService.syncElasticsearch(event.productId());
         }
     }
 }

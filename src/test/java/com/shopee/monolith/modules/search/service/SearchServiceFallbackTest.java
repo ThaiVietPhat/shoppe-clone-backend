@@ -1,16 +1,16 @@
 package com.shopee.monolith.modules.search.service;
 
-import com.shopee.monolith.common.response.PagedResponse;
+import com.shopee.monolith.modules.product.dto.internal.ProductSearchFilter;
 import com.shopee.monolith.modules.product.dto.response.ProductCardResponse;
-import com.shopee.monolith.modules.product.entity.Product;
-import com.shopee.monolith.modules.product.entity.ProductStatus;
-import com.shopee.monolith.modules.product.repository.ProductRepository;
 import com.shopee.monolith.modules.product.service.ProductService;
+import com.shopee.monolith.modules.search.document.ProductDocument;
+import com.shopee.monolith.modules.search.dto.SearchCandidates;
 import com.shopee.monolith.modules.search.dto.SearchRequest;
 import com.shopee.monolith.modules.search.dto.SearchResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.ObjectProvider;
@@ -19,19 +19,19 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.elasticsearch.client.elc.NativeQuery;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
+import org.springframework.data.elasticsearch.core.SearchHit;
+import org.springframework.data.elasticsearch.core.SearchHits;
 
 import java.math.BigDecimal;
-import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
@@ -39,212 +39,150 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * Unit tests verifying that SearchServiceImpl falls back to PostgreSQL when
- * Elasticsearch throws any exception, and that the degraded flag is set correctly.
- */
 @ExtendWith(MockitoExtension.class)
 class SearchServiceFallbackTest {
 
     @Mock
     private ElasticsearchOperations elasticsearchOperations;
-
     @Mock
     private ObjectProvider<ElasticsearchOperations> elasticsearchOperationsProvider;
-
     @Mock
     private ProductService productService;
-
-    @Mock
-    private ProductRepository productRepository;
-
     @Mock
     private com.shopee.monolith.common.observability.DemoMetrics demoMetrics;
 
     private SearchServiceImpl searchService;
+    private final ProductSearchFilter noFilter = new ProductSearchFilter(List.of(), null, null, null);
 
     @BeforeEach
     void setUp() {
         lenient().when(elasticsearchOperationsProvider.getIfAvailable()).thenReturn(elasticsearchOperations);
-        searchService = new SearchServiceImpl(elasticsearchOperationsProvider, productService, productRepository, demoMetrics);
-    }
-
-    // ===================== Elasticsearch success path =====================
-
-    @Test
-    void searchWhenElasticsearchSucceedsShouldReturnNonDegradedResponse() {
-        UUID productId = UUID.randomUUID();
-        SearchRequest request = new SearchRequest("laptop", null, null, null, null, "RELEVANCE", 0, 10);
-
-        // Stub ES to return one hit
-        org.springframework.data.elasticsearch.core.SearchHits<com.shopee.monolith.modules.search.document.ProductDocument> hits
-                = mockSearchHits(List.of(productId));
-        doReturn(hits).when(elasticsearchOperations).search(any(NativeQuery.class), any(Class.class));
-
-        ProductCardResponse card = buildCard(productId, "Laptop");
-        when(productService.loadActiveProductCards(List.of(productId))).thenReturn(List.of(card));
-
-        SearchResponse response = searchService.search(request);
-
-        assertFalse(response.degraded(), "Should not be degraded when ES succeeds");
-        assertEquals(1, response.products().items().size());
+        lenient().when(productService.resolveSearchFilter(null, null, null, null)).thenReturn(noFilter);
+        searchService = new SearchServiceImpl(elasticsearchOperationsProvider, productService, demoMetrics);
     }
 
     @Test
-    void searchWhenElasticsearchHitIsStaleShouldExcludeFromTotalElements() {
-        UUID productId = UUID.randomUUID();
-        SearchRequest request = new SearchRequest("mouse", null, null, null, null, "RELEVANCE", 0, 10);
+    void successfulSearchPreservesRankAndEliminatesDuplicateOrStaleHits() {
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        UUID stale = UUID.randomUUID();
+        List<UUID> raw = List.of(second, first, stale, second);
+        mockSearchHits(raw);
+        List<UUID> expected = List.of(second, first);
+        when(productService.filterActiveProductIds(raw, noFilter)).thenReturn(expected);
+        when(productService.loadActiveProductCards(expected, noFilter))
+                .thenReturn(List.of(card(second), card(first)));
 
-        // ES reports 1 hit, but the product no longer exists/isn't ACTIVE in Postgres
-        org.springframework.data.elasticsearch.core.SearchHits<com.shopee.monolith.modules.search.document.ProductDocument> hits
-                = mockSearchHits(List.of(productId));
-        doReturn(hits).when(elasticsearchOperations).search(any(NativeQuery.class), any(Class.class));
-        when(productService.loadActiveProductCards(List.of(productId))).thenReturn(List.of());
+        SearchResponse response = searchService.search(request("laptop"));
 
-        SearchResponse response = searchService.search(request);
-
-        PagedResponse<ProductCardResponse> paged = response.products();
-        assertTrue(paged.items().isEmpty());
-        assertEquals(0, paged.totalElements(), "Stale ES hit must not be counted in totalElements");
-        assertEquals(0, paged.totalPages());
+        assertFalse(response.degraded());
+        assertEquals(expected, response.products().items().stream().map(ProductCardResponse::id).toList());
+        assertEquals(2, response.products().totalElements());
     }
 
-    // ===================== Elasticsearch fallback path =====================
+    @Test
+    void staleOnlyPageReportsNoResults() {
+        UUID id = UUID.randomUUID();
+        mockSearchHits(List.of(id));
+        when(productService.filterActiveProductIds(List.of(id), noFilter)).thenReturn(List.of());
+
+        SearchResponse response = searchService.search(request("mouse"));
+
+        assertFalse(response.degraded());
+        assertTrue(response.products().items().isEmpty());
+        assertEquals(0, response.products().totalElements());
+    }
 
     @Test
-    void searchWhenElasticsearchThrowsShouldFallBackToDatabase() {
-        SearchRequest request = new SearchRequest("phone", null, null, null, null, "RELEVANCE", 0, 10);
+    void candidateQueryUsesSubtreeAndStructuredFiltersAndStableSort() {
+        UUID parent = UUID.randomUUID();
+        UUID child = UUID.randomUUID();
+        BigDecimal min = BigDecimal.valueOf(100);
+        BigDecimal max = BigDecimal.valueOf(500);
+        ProductSearchFilter filter = new ProductSearchFilter(List.of(parent, child), "Brand", min, max);
+        when(productService.resolveSearchFilter(parent, "Brand", min, max)).thenReturn(filter);
+        mockSearchHits(List.of());
+        ArgumentCaptor<NativeQuery> query = ArgumentCaptor.forClass(NativeQuery.class);
 
-        doThrow(new RuntimeException("ES connection refused"))
-                .when(elasticsearchOperations).search(any(NativeQuery.class), any(Class.class));
+        searchService.findCandidates(new SearchRequest("bàn phím", parent, "Brand", min, max, "NEWEST", 0, 10));
 
-        UUID productId = UUID.randomUUID();
-        Product product = buildProduct(productId, "Phone");
-        Page<Product> dbPage = new PageImpl<>(List.of(product));
-        when(productRepository.findAllByStatusAndKeyword(
-                eq(ProductStatus.ACTIVE), eq("phone"), any(Pageable.class)))
-                .thenReturn(dbPage);
+        verify(elasticsearchOperations).search(query.capture(), eq(ProductDocument.class));
+        var bool = query.getValue().getQuery().bool();
+        assertTrue(bool.filter().stream().anyMatch(q -> q.isTerms()
+                && q.terms().field().equals("categoryId") && q.terms().terms().value().size() == 2));
+        assertTrue(bool.filter().stream().anyMatch(q -> q.isTerm() && q.term().field().equals("brand")));
+        assertTrue(bool.filter().stream().anyMatch(q -> q.isRange()));
+        assertEquals("createdAt", query.getValue().getSortOptions().get(0).field().field());
+        assertEquals("productId.keyword", query.getValue().getSortOptions().get(1).field().field());
+    }
 
-        ProductCardResponse card = buildCard(productId, "Phone");
-        when(productService.loadActiveProductCards(List.of(productId))).thenReturn(List.of(card));
+    @Test
+    void emptyKeywordUsesMatchAll() {
+        mockSearchHits(List.of());
+        searchService.findCandidates(request(" "));
+        ArgumentCaptor<NativeQuery> query = ArgumentCaptor.forClass(NativeQuery.class);
+        verify(elasticsearchOperations).search(query.capture(), eq(ProductDocument.class));
+        assertTrue(query.getValue().getQuery().bool().must().getFirst().isMatchAll());
+        assertTrue(query.getValue().getSortOptions().getFirst().isScore());
+    }
 
-        SearchResponse response = searchService.search(request);
+    @Test
+    void fallbackKeepsFiltersOrderAndDegradedReason() {
+        UUID category = UUID.randomUUID();
+        UUID id = UUID.randomUUID();
+        BigDecimal min = BigDecimal.TEN;
+        ProductSearchFilter filter = new ProductSearchFilter(List.of(category), "Brand", min, null);
+        when(productService.resolveSearchFilter(category, "Brand", min, null)).thenReturn(filter);
+        doThrow(new RuntimeException("ES unavailable"))
+                .when(elasticsearchOperations).search(any(NativeQuery.class), eq(ProductDocument.class));
+        when(productService.searchActiveProductIds(eq("phone"), eq(filter), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(id)));
+        when(productService.loadActiveProductCards(List.of(id), filter)).thenReturn(List.of(card(id)));
 
-        assertTrue(response.degraded(), "Should be degraded when ES is unavailable");
+        SearchResponse response = searchService.search(
+                new SearchRequest("phone", category, "Brand", min, null, "PRICE_ASC", 0, 10));
+
+        assertTrue(response.degraded());
         assertEquals("ELASTICSEARCH_UNAVAILABLE", response.degradedReason());
-        assertEquals(1, response.products().items().size());
-        assertEquals("Phone", response.products().items().get(0).name());
+        assertEquals(id, response.products().items().getFirst().id());
+        ArgumentCaptor<Pageable> page = ArgumentCaptor.forClass(Pageable.class);
+        verify(productService).searchActiveProductIds(eq("phone"), eq(filter), page.capture());
+        assertTrue(page.getValue().getSort().getOrderFor("minPrice").isAscending());
+        assertTrue(page.getValue().getSort().getOrderFor("id").isAscending());
+        verify(demoMetrics).incrementSearchDegraded();
     }
 
     @Test
-    void searchWhenElasticsearchThrowsAndNoKeywordShouldUseFindAllByStatus() {
-        SearchRequest request = new SearchRequest(null, null, null, null, null, "RELEVANCE", 0, 10);
+    void missingElasticsearchBeanUsesFallbackForEmptyKeyword() {
+        when(elasticsearchOperationsProvider.getIfAvailable()).thenReturn(null);
+        when(productService.searchActiveProductIds(isNull(), eq(noFilter), any(Pageable.class)))
+                .thenReturn(Page.empty());
 
-        doThrow(new RuntimeException("ES timeout"))
-                .when(elasticsearchOperations).search(any(NativeQuery.class), any(Class.class));
-
-        Page<Product> dbPage = new PageImpl<>(Collections.emptyList());
-        when(productRepository.findAllByStatus(eq(ProductStatus.ACTIVE), any(Pageable.class)))
-                .thenReturn(dbPage);
-        when(productService.loadActiveProductCards(List.of())).thenReturn(List.of());
-
-        SearchResponse response = searchService.search(request);
+        SearchCandidates response = searchService.findCandidates(request(null));
 
         assertTrue(response.degraded());
-        verify(productRepository).findAllByStatus(eq(ProductStatus.ACTIVE), any(Pageable.class));
+        assertTrue(response.productIds().isEmpty());
+        assertEquals(0, response.totalElements());
     }
 
-    @Test
-    void searchWhenElasticsearchThrowsShouldNotPropagateException() {
-        SearchRequest request = new SearchRequest("tv", null, null, null, null, "RELEVANCE", 0, 10);
-
-        doThrow(new RuntimeException("Fatal ES error"))
-                .when(elasticsearchOperations).search(any(NativeQuery.class), any(Class.class));
-
-        Page<Product> dbPage = new PageImpl<>(Collections.emptyList());
-        when(productRepository.findAllByStatusAndKeyword(any(), anyString(), any()))
-                .thenReturn(dbPage);
-        when(productService.loadActiveProductCards(any())).thenReturn(List.of());
-
-        // Must not throw
-        SearchResponse response = searchService.search(request);
-        assertNotNull(response);
+    @SuppressWarnings("unchecked")
+    private void mockSearchHits(List<UUID> ids) {
+        SearchHits<ProductDocument> hits = mock(SearchHits.class);
+        List<SearchHit<ProductDocument>> rows = ids.stream().map(id -> {
+            SearchHit<ProductDocument> row = mock(SearchHit.class);
+            when(row.getContent()).thenReturn(ProductDocument.fromUUID(id));
+            return row;
+        }).toList();
+        when(hits.stream()).thenAnswer(ignored -> rows.stream());
+        when(hits.getTotalHits()).thenReturn((long) rows.size());
+        doReturn(hits).when(elasticsearchOperations).search(any(NativeQuery.class), eq(ProductDocument.class));
     }
 
-    @Test
-    void searchDegradedResponseShouldContainValidPagedStructure() {
-        SearchRequest request = new SearchRequest("camera", null, null, null, null, "NEWEST", 0, 5);
-
-        doThrow(new RuntimeException("ES down"))
-                .when(elasticsearchOperations).search(any(NativeQuery.class), any(Class.class));
-
-        UUID id1 = UUID.randomUUID();
-        UUID id2 = UUID.randomUUID();
-        Product p1 = buildProduct(id1, "Camera A");
-        Product p2 = buildProduct(id2, "Camera B");
-        Page<Product> dbPage = new PageImpl<>(List.of(p1, p2));
-        when(productRepository.findAllByStatusAndKeyword(any(), anyString(), any())).thenReturn(dbPage);
-        when(productService.loadActiveProductCards(any()))
-                .thenReturn(List.of(buildCard(id1, "Camera A"), buildCard(id2, "Camera B")));
-
-        SearchResponse response = searchService.search(request);
-
-        assertTrue(response.degraded());
-        PagedResponse<ProductCardResponse> paged = response.products();
-        assertEquals(2, paged.totalElements());
-        assertEquals(0, paged.page());
-        assertEquals(2, paged.items().size());
+    private SearchRequest request(String keyword) {
+        return new SearchRequest(keyword, null, null, null, null, "RELEVANCE", 0, 10);
     }
 
-    // ===================== Helpers =====================
-
-    private org.springframework.data.elasticsearch.core.SearchHits<com.shopee.monolith.modules.search.document.ProductDocument>
-            mockSearchHits(List<UUID> productIds) {
-        com.shopee.monolith.modules.search.document.ProductDocument doc =
-                com.shopee.monolith.modules.search.document.ProductDocument.builder()
-                        .productId(productIds.get(0).toString())
-                        .build();
-
-        @SuppressWarnings("unchecked")
-        org.springframework.data.elasticsearch.core.SearchHit<com.shopee.monolith.modules.search.document.ProductDocument>
-                hit = mock(org.springframework.data.elasticsearch.core.SearchHit.class);
-        when(hit.getContent()).thenReturn(doc);
-
-        @SuppressWarnings("unchecked")
-        org.springframework.data.elasticsearch.core.SearchHits<com.shopee.monolith.modules.search.document.ProductDocument>
-                hits = mock(org.springframework.data.elasticsearch.core.SearchHits.class);
-        when(hits.stream()).thenReturn(List.of(hit).stream());
-        when(hits.getTotalHits()).thenReturn((long) productIds.size());
-        return hits;
-    }
-
-    private Product buildProduct(UUID id, String name) {
-        Product p = Product.builder()
-                .shopId(UUID.randomUUID())
-                .categoryId(UUID.randomUUID())
-                .name(name)
-                .status(ProductStatus.ACTIVE)
-                .minPrice(BigDecimal.valueOf(100))
-                .maxPrice(BigDecimal.valueOf(100))
-                .build();
-        // Reflectively set the ID so repository results return proper IDs
-        try {
-            java.lang.reflect.Field idField = com.shopee.monolith.common.entity.BaseEntity.class.getDeclaredField("id");
-            idField.setAccessible(true);
-            idField.set(p, id);
-        } catch (Exception ignored) {
-            // If reflection fails, getId() returns null but test still verifies degraded flag
-        }
-        return p;
-    }
-
-    private ProductCardResponse buildCard(UUID productId, String name) {
-        return ProductCardResponse.builder()
-                .id(productId)
-                .name(name)
-                .status(ProductStatus.ACTIVE)
-                .minPrice(BigDecimal.valueOf(100))
-                .maxPrice(BigDecimal.valueOf(100))
-                .build();
+    private ProductCardResponse card(UUID id) {
+        return ProductCardResponse.builder().id(id).build();
     }
 }

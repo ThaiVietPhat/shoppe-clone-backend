@@ -18,6 +18,16 @@ public interface CategoryRepository extends JpaRepository<Category, UUID> {
 
     Optional<Category> findByName(String name);
 
+    @Query(value = """
+            WITH RECURSIVE subtree(id) AS (
+                SELECT id FROM categories WHERE id = :categoryId
+                UNION
+                SELECT c.id FROM categories c JOIN subtree s ON c.parent_id = s.id
+            )
+            SELECT id FROM subtree
+            """, nativeQuery = true)
+    List<UUID> findSubtreeIds(@Param("categoryId") UUID categoryId);
+
     /**
      * Finds all categories whose materialized path starts with the given prefix.
      * Used for category subtree browse: pass category.path + "/" to include all descendants.

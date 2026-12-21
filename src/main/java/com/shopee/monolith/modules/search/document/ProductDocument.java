@@ -6,6 +6,8 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.elasticsearch.annotations.Document;
 import org.springframework.data.elasticsearch.annotations.Field;
 import org.springframework.data.elasticsearch.annotations.FieldType;
+import org.springframework.data.elasticsearch.annotations.InnerField;
+import org.springframework.data.elasticsearch.annotations.MultiField;
 import org.springframework.data.elasticsearch.annotations.Setting;
 
 import java.math.BigDecimal;
@@ -28,6 +30,8 @@ import java.util.UUID;
 public class ProductDocument {
 
     @Id
+    @MultiField(mainField = @Field(type = FieldType.Text),
+            otherFields = @InnerField(suffix = "keyword", type = FieldType.Keyword, ignoreAbove = 256))
     private String productId;
 
     @Field(type = FieldType.Text, analyzer = "vi_folding")
@@ -38,6 +42,9 @@ public class ProductDocument {
 
     @Field(type = FieldType.Keyword)
     private String categoryPath;
+
+    @Field(type = FieldType.Keyword)
+    private String categoryId;
 
     @Field(type = FieldType.Keyword)
     private String brand;
