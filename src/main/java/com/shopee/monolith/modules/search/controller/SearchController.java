@@ -3,6 +3,7 @@ package com.shopee.monolith.modules.search.controller;
 import com.shopee.monolith.common.response.ApiResponse;
 import com.shopee.monolith.modules.search.dto.SearchRequest;
 import com.shopee.monolith.modules.search.dto.SearchResponse;
+import com.shopee.monolith.modules.search.service.HybridSearchService;
 import com.shopee.monolith.modules.search.service.SearchService;
 import com.shopee.monolith.modules.search.service.SemanticSearchService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-@Tag(name = "Search", description = "Keyword, facet and semantic product search APIs")
+@Tag(name = "Search", description = "Keyword, facet, semantic and hybrid product search APIs")
 @RestController
 @RequestMapping("/api/search")
 @RequiredArgsConstructor
@@ -30,6 +31,7 @@ public class SearchController {
 
     private final SearchService searchService;
     private final SemanticSearchService semanticSearchService;
+    private final HybridSearchService hybridSearchService;
 
     @Operation(
             summary = "Keyword and facet product search",
@@ -101,6 +103,45 @@ public class SearchController {
             @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
 
         return ApiResponse.success(semanticSearchService.search(
+                new SearchRequest(q, categoryId, brand, priceMin, priceMax, "RELEVANCE", page, size)));
+    }
+
+    @Operation(
+            summary = "Hybrid product search",
+            description = "Fuses the top 30 BM25 and top 30 exact dense candidates using reciprocal rank fusion "
+                    + "(c=60, 1-based ranks). The total and pagination describe the eligible fused window "
+                    + "(at most 60 products). If one engine fails, uses the healthy engine. "
+                    + "If both fail, uses PostgreSQL LIKE fallback and reports both degradation reasons.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
+            description = "Fused product results, including degradation status and reason if applicable.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400",
+            description = "Missing or blank query, invalid price range or pagination.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404",
+            description = "Category does not exist.")
+    @GetMapping("/products/hybrid")
+    public ApiResponse<SearchResponse> hybridSearch(
+            @Parameter(description = "Product search query", example = "bàn phím gõ êm")
+            @RequestParam @NotBlank String q,
+
+            @Parameter(description = "Filter by category ID (subtree included)")
+            @RequestParam(required = false) UUID categoryId,
+
+            @Parameter(description = "Filter by brand")
+            @RequestParam(required = false) String brand,
+
+            @Parameter(description = "Minimum price filter")
+            @RequestParam(required = false) BigDecimal priceMin,
+
+            @Parameter(description = "Maximum price filter")
+            @RequestParam(required = false) BigDecimal priceMax,
+
+            @Parameter(description = "Page index in the fused window (0-indexed)")
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+
+            @Parameter(description = "Page size (max 50)")
+            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
+
+        return ApiResponse.success(hybridSearchService.search(
                 new SearchRequest(q, categoryId, brand, priceMin, priceMax, "RELEVANCE", page, size)));
     }
 }

@@ -17,7 +17,8 @@ public record SearchResponse(
         @Schema(description = "True when a search dependency failed and results are degraded.", example = "false")
         boolean degraded,
 
-        @Schema(description = "Human-readable reason for degraded mode, null when degraded=false",
+        @Schema(description = "Unavailable dependency codes, comma-separated for multiple failures; "
+                + "null when degraded=false",
                 example = "ELASTICSEARCH_UNAVAILABLE")
         String degradedReason
 ) {

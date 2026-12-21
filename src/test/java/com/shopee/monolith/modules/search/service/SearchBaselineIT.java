@@ -27,11 +27,14 @@ import org.springframework.ai.embedding.EmbeddingRequest;
 import org.springframework.ai.embedding.EmbeddingResponse;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.modulith.events.IncompleteEventPublications;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
@@ -50,8 +53,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Regression tests against real Elasticsearch and PostgreSQL/pgvector. */
+@AutoConfigureMockMvc
 class SearchBaselineIT extends BaseIntegrationTest {
 
     @Autowired
@@ -74,6 +81,10 @@ class SearchBaselineIT extends BaseIntegrationTest {
     private SearchService searchService;
     @Autowired
     private SemanticSearchService semanticSearchService;
+    @Autowired
+    private HybridSearchService hybridSearchService;
+    @Autowired
+    private MockMvc mockMvc;
     @Autowired
     private ElasticsearchOperations elasticsearchOperations;
     @Autowired
@@ -202,6 +213,121 @@ class SearchBaselineIT extends BaseIntegrationTest {
     }
 
     @Test
+    void hybridEndpointWhenBothEnginesHealthyShouldFuseFilterAndPaginate() throws Exception {
+        when(embeddingModel.call(any(EmbeddingRequest.class))).thenReturn(embeddingResponse());
+        Product common = product(child, "hybridkeyboard", "Brand", 100, ProductStatus.ACTIVE);
+        Product lexicalOnly = product(root, "hybridkeyboard", "Brand", 150, ProductStatus.ACTIVE);
+        Product denseOnly = product(root, "Quiet input device", "Brand", 200, ProductStatus.ACTIVE);
+        Product stale = product(child, "hybridkeyboard", "Brand", 100, ProductStatus.ACTIVE);
+        Product outOfCategory = product(otherRoot, "hybridkeyboard", "Brand", 100, ProductStatus.ACTIVE);
+        Product outOfBrand = product(child, "hybridkeyboard", "Other", 100, ProductStatus.ACTIVE);
+        Product outOfPrice = product(child, "hybridkeyboard", "Brand", 500, ProductStatus.ACTIVE);
+        List<Product> indexed = List.of(common, lexicalOnly, denseOnly, stale, outOfCategory, outOfBrand, outOfPrice);
+        indexed.forEach(p -> indexSyncService.syncElasticsearch(p.getId()));
+        for (Product p : List.of(common, denseOnly, stale, outOfCategory, outOfBrand, outOfPrice)) {
+            persistVector(p, "gemini-embedding-001", vector());
+        }
+        elasticsearchOperations.indexOps(ProductDocument.class).refresh();
+        jdbc.update("UPDATE products SET status = 'INACTIVE' WHERE id = ?", stale.getId());
+
+        SearchRequest window = new SearchRequest("hybridkeyboard", root.getId(), "Brand",
+                BigDecimal.valueOf(100), BigDecimal.valueOf(200), "RELEVANCE", 0, 30);
+        List<UUID> lexical = searchService.findCandidates(window).productIds();
+        List<UUID> dense = semanticSearchService.findCandidates(window).productIds();
+        assertEquals(2, lexical.size());
+        assertTrue(lexical.containsAll(List.of(common.getId(), lexicalOnly.getId())));
+        assertEquals(2, dense.size());
+        assertTrue(dense.containsAll(List.of(common.getId(), denseOnly.getId())));
+        UUID lexicalId = lexicalOnly.getId();
+        UUID denseId = denseOnly.getId();
+        int lexicalRank = lexical.indexOf(lexicalId) + 1;
+        int denseRank = dense.indexOf(denseId) + 1;
+        List<UUID> singleEngineIds = List.of(lexicalId, denseId).stream()
+                .sorted(Comparator.comparingInt((UUID id) -> id.equals(lexicalId) ? lexicalRank : denseRank)
+                        .thenComparing(UUID::toString)).toList();
+        List<UUID> expected = List.of(common.getId(), singleEngineIds.get(0), singleEngineIds.get(1));
+
+        mockMvc.perform(hybridGet().param("page", "0").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.degraded").value(false))
+                .andExpect(jsonPath("$.data.products.totalElements").value(3))
+                .andExpect(jsonPath("$.data.products.totalPages").value(2))
+                .andExpect(jsonPath("$.data.products.items.length()").value(2))
+                .andExpect(jsonPath("$.data.products.items[0].id").value(expected.get(0).toString()))
+                .andExpect(jsonPath("$.data.products.items[1].id").value(expected.get(1).toString()));
+        mockMvc.perform(hybridGet().param("page", "1").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.products.totalElements").value(3))
+                .andExpect(jsonPath("$.data.products.last").value(true))
+                .andExpect(jsonPath("$.data.products.items.length()").value(1))
+                .andExpect(jsonPath("$.data.products.items[0].id").value(expected.get(2).toString()));
+        mockMvc.perform(hybridGet().param("page", "2").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.products.totalElements").value(3))
+                .andExpect(jsonPath("$.data.products.items.length()").value(0));
+        assertEquals(expected, hybridSearchService.findCandidates(window).productIds());
+    }
+
+    @Test
+    void hybridEndpointWhenEmbeddingFailsShouldReturnBm25Results() throws Exception {
+        Product lexicalOnly = product(child, "hybridkeyboard", "Brand", 100, ProductStatus.ACTIVE);
+        indexSyncService.syncElasticsearch(lexicalOnly.getId());
+        elasticsearchOperations.indexOps(ProductDocument.class).refresh();
+        when(embeddingModel.call(any(EmbeddingRequest.class))).thenThrow(new RuntimeException("provider outage"));
+
+        mockMvc.perform(hybridGet())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.degraded").value(true))
+                .andExpect(jsonPath("$.data.degradedReason").value("AI_PROVIDER_UNAVAILABLE"))
+                .andExpect(jsonPath("$.data.products.items.length()").value(1))
+                .andExpect(jsonPath("$.data.products.items[0].id").value(lexicalOnly.getId().toString()));
+    }
+
+    @Test
+    void hybridSearchWhenElasticsearchIsUnavailableShouldUseDenseOrLikeFallback() {
+        Product lexicalOnly = product(child, "hybridkeyboard", "Brand", 100, ProductStatus.ACTIVE);
+        Product denseOnly = product(child, "Quiet input device", "Brand", 100, ProductStatus.ACTIVE);
+        persistVector(denseOnly, "gemini-embedding-001", vector());
+        when(embeddingModel.call(any(EmbeddingRequest.class))).thenReturn(embeddingResponse());
+        @SuppressWarnings("unchecked")
+        ObjectProvider<ElasticsearchOperations> missingEs = mock(ObjectProvider.class);
+        SearchService fallback = new SearchServiceImpl(missingEs, productService, demoMetrics);
+        HybridSearchService hybrid = new HybridSearchServiceImpl(fallback, semanticSearchService, productService);
+        SearchRequest request = new SearchRequest("hybridkeyboard", root.getId(), "Brand",
+                BigDecimal.valueOf(100), BigDecimal.valueOf(200), "RELEVANCE", 0, 20);
+
+        SearchResponse dense = hybrid.search(request);
+        assertTrue(dense.degraded());
+        assertEquals("ELASTICSEARCH_UNAVAILABLE", dense.degradedReason());
+        assertEquals(List.of(denseOnly.getId()), ids(dense));
+
+        when(embeddingModel.call(any(EmbeddingRequest.class))).thenThrow(new RuntimeException("provider outage"));
+        SearchResponse like = hybrid.search(request);
+        assertTrue(like.degraded());
+        assertEquals("ELASTICSEARCH_UNAVAILABLE,AI_PROVIDER_UNAVAILABLE", like.degradedReason());
+        assertEquals(List.of(lexicalOnly.getId()), ids(like));
+    }
+
+    @Test
+    void hybridEndpointWhenRequestInvalidShouldReturnValidationStatus() throws Exception {
+        mockMvc.perform(get("/api/search/products/hybrid")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/search/products/hybrid").param("q", " "))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/search/products/hybrid").param("q", "keyboard").param("page", "-1"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/search/products/hybrid").param("q", "keyboard").param("size", "51"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/search/products/hybrid").param("q", "keyboard").param("size", "0"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/search/products/hybrid").param("q", "keyboard")
+                        .param("priceMin", "200").param("priceMax", "100"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/search/products/hybrid").param("q", "keyboard")
+                        .param("categoryId", UUID.randomUUID().toString()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void failedEmbeddingPublicationCanReplayIndependentlyOfElasticsearch() {
         Product product = productRepository.save(Product.builder().shopId(shop.getId()).categoryId(child.getId())
                 .name("Replay example").description("x".repeat(4500)).brand("Brand")
@@ -247,6 +373,12 @@ class SearchBaselineIT extends BaseIntegrationTest {
     private SearchRequest denseRequest(int page, int size) {
         return new SearchRequest("query", root.getId(), "Brand",
                 BigDecimal.valueOf(100), BigDecimal.valueOf(200), null, page, size);
+    }
+
+    private MockHttpServletRequestBuilder hybridGet() {
+        return get("/api/search/products/hybrid").param("q", "hybridkeyboard")
+                .param("categoryId", root.getId().toString()).param("brand", "Brand")
+                .param("priceMin", "100").param("priceMax", "200");
     }
 
     private void persistVector(Product product, String model, float[] vector) {

@@ -106,6 +106,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/shops/*/products").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/search/products").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/search/products/semantic").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/search/products/hybrid").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/recommendations/home").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/recommendations/chat").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/payments/webhook/vnpay").permitAll()
