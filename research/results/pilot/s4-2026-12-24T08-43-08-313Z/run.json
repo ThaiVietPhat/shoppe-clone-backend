@@ -1,0 +1,12 @@
+{
+  "started": "2026-12-24T08:43:08.313Z",
+  "finished": "2026-12-24T08:50:26.013Z",
+  "node": "v24.13.0",
+  "platform": "win32",
+  "status": "pilot_draft_pending_supervisor_and_human_qrels",
+  "snapshot": "s3-pilot-94e658d41bf0",
+  "backend_commit": "38da5afc2edeaaa55c3c3fb210e731bc5a24d522",
+  "protocol_sha256": "34f2d2c378838213ff82fa16d19b8d744f533378945aa8e1fd2bb77770321e1f",
+  "requests_sha256": "dd9de6606af1a34d0a653bc1989b869f7b4d9f0c38a3c6568c8a4cff2de8fcdf",
+  "collector_sha256": "49fecba55b8e25fd871731f93a69008d896b21b7fa8416c2a2efb20a45d79e17"
+}

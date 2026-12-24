@@ -1,0 +1,1437 @@
+{
+  "backend": {
+    "head": "5cf344633b1b48504c0d43a04d02d23301d47707",
+    "jar_sha256": "4f1006137af7a84361fc3f62ae3bea14a63aefb24dc162c1928d3469b96d8dc2"
+  },
+  "frontend": {
+    "head": "3b71bfffb9fb66f414134052070a7bb13b5c550d",
+    "chat_sha256": "9fb0ed80b55d197f4fed792248f002882d067ed5a063b151fe9b59df330c01ee"
+  },
+  "catalog": {
+    "active": 12,
+    "documents": 12,
+    "embeddings": 12,
+    "pending": 0
+  },
+  "pilot": {
+    "run": "s4-2026-12-24T08-43-08-313Z",
+    "snapshot": "s3-pilot-94e658d41bf0",
+    "audit_equal": true,
+    "replay_equal": true
+  },
+  "commerce": {
+    "attempts": 266,
+    "positive": 246,
+    "negative": 20,
+    "checks": [
+      {
+        "name": "local media upload",
+        "actual": "fixture"
+      },
+      {
+        "name": "local media upload",
+        "actual": "fixture"
+      },
+      {
+        "name": "stock updated",
+        "actual": 31
+      },
+      {
+        "name": "indexed and healthy ",
+        "actual": 2
+      },
+      {
+        "name": "indexed and healthy /semantic",
+        "actual": 2
+      },
+      {
+        "name": "indexed and healthy /hybrid",
+        "actual": 2
+      },
+      {
+        "name": "wishlist contains product",
+        "actual": true
+      },
+      {
+        "name": "seller sees buyer message",
+        "actual": true
+      },
+      {
+        "name": "checkout eligibility multi"
+      },
+      {
+        "name": "repeat checkout same session multi",
+        "actual": 2
+      },
+      {
+        "name": "order per shop multi",
+        "actual": 2
+      },
+      {
+        "name": "voucher applied",
+        "actual": 10000
+      },
+      {
+        "name": "COD ready to ship",
+        "actual": "CONFIRMED"
+      },
+      {
+        "name": "delivered buyer status",
+        "actual": "DELIVERED"
+      },
+      {
+        "name": "local media upload",
+        "actual": "fixture"
+      },
+      {
+        "name": "seller approval",
+        "actual": "APPROVED"
+      },
+      {
+        "name": "clawback",
+        "actual": 500000
+      },
+      {
+        "name": "refund",
+        "actual": 530000
+      },
+      {
+        "name": "restocked",
+        "actual": 30
+      },
+      {
+        "name": "COD after checkout seller",
+        "actual": "CONFIRMED"
+      },
+      {
+        "name": "shop delivered",
+        "actual": "DELIVERED"
+      },
+      {
+        "name": "COD after checkout second",
+        "actual": "CONFIRMED"
+      },
+      {
+        "name": "shop delivered",
+        "actual": "DELIVERED"
+      },
+      {
+        "name": "rejected",
+        "actual": "REJECTED"
+      },
+      {
+        "name": "mock withdrawal",
+        "actual": 490000
+      },
+      {
+        "name": "checkout eligibility online"
+      },
+      {
+        "name": "repeat checkout same session online",
+        "actual": 1
+      },
+      {
+        "name": "order per shop online",
+        "actual": 1
+      },
+      {
+        "name": "sandbox URL created",
+        "actual": "sandbox.vnpayment.vn"
+      },
+      {
+        "name": "online pending",
+        "actual": "PENDING_PAYMENT"
+      },
+      {
+        "name": "cancel pending",
+        "actual": "CANCELLED"
+      },
+      {
+        "name": "pending before timeout",
+        "actual": "PENDING_PAYMENT"
+      },
+      {
+        "name": "expired unpaid order released",
+        "actual": "CANCELLED"
+      },
+      {
+        "name": "home with order history rec-fault",
+        "actual": {
+          "reason": "AI_PROVIDER_UNAVAILABLE",
+          "items": 2
+        }
+      },
+      {
+        "name": "AI fallback shows catalog",
+        "actual": {
+          "reason": "AI_PROVIDER_UNAVAILABLE",
+          "items": 2
+        }
+      },
+      {
+        "name": "refresh issued access",
+        "actual": true
+      },
+      {
+        "name": "keyword sees rename",
+        "actual": true
+      },
+      {
+        "name": "not sold while inactive ",
+        "actual": 1
+      },
+      {
+        "name": "not sold while inactive /semantic",
+        "actual": 1
+      },
+      {
+        "name": "not sold while inactive /hybrid",
+        "actual": 1
+      },
+      {
+        "name": "home with order history recover",
+        "actual": {
+          "reason": null,
+          "items": 2
+        }
+      },
+      {
+        "name": "search recovery ",
+        "actual": 2
+      },
+      {
+        "name": "search recovery /semantic",
+        "actual": 2
+      },
+      {
+        "name": "search recovery /hybrid",
+        "actual": 2
+      }
+    ],
+    "advisor": {
+      "ms": 36255,
+      "cards": 2,
+      "degraded": false,
+      "reason": null,
+      "text": true
+    }
+  },
+  "browser": [
+    {
+      "name": "roles.json",
+      "phase": "before_chat_fix",
+      "steps": [
+        {
+          "label": "login ui",
+          "path": "/",
+          "status": "PASS"
+        },
+        {
+          "label": "wishlist persists",
+          "path": "/wishlist",
+          "status": "PASS"
+        },
+        {
+          "label": "cart persists",
+          "path": "/cart",
+          "status": "PASS"
+        },
+        {
+          "label": "checkout preview",
+          "path": "/checkout",
+          "status": "PASS"
+        },
+        {
+          "label": "COD order detail",
+          "path": "/orders/:id",
+          "status": "PASS"
+        },
+        {
+          "label": "buyer role guard",
+          "path": "/",
+          "status": "PASS"
+        },
+        {
+          "label": "login seller",
+          "path": "/seller/dashboard",
+          "status": "PASS"
+        }
+      ],
+      "exceptions": 0,
+      "http": [
+        {
+          "route": "/api/auth/refresh",
+          "status": 401,
+          "context": "no session at login"
+        },
+        {
+          "route": "/api/auth/refresh",
+          "status": 401,
+          "context": "no session at login"
+        }
+      ]
+    },
+    {
+      "name": "roles-38792.json",
+      "phase": "before_chat_fix",
+      "steps": [
+        {
+          "label": "login seller",
+          "path": "/seller/dashboard",
+          "status": "PASS"
+        },
+        {
+          "label": "seller /seller/dashboard",
+          "path": "/seller/dashboard",
+          "status": "PASS"
+        },
+        {
+          "label": "seller /seller/products",
+          "path": "/seller/products",
+          "status": "PASS"
+        },
+        {
+          "label": "seller /seller/orders",
+          "path": "/seller/orders",
+          "status": "PASS"
+        },
+        {
+          "label": "seller ship",
+          "path": "/seller/orders/:id",
+          "status": "PASS"
+        },
+        {
+          "label": "seller deliver",
+          "path": "/seller/orders/:id",
+          "status": "PASS"
+        },
+        {
+          "label": "seller earnings",
+          "path": "/seller/wallet",
+          "status": "PASS"
+        },
+        {
+          "label": "login admin",
+          "path": "/admin",
+          "status": "PASS"
+        },
+        {
+          "label": "admin users",
+          "path": "/admin/users",
+          "status": "PASS"
+        },
+        {
+          "label": "admin shops",
+          "path": "/admin/shops",
+          "status": "PASS"
+        },
+        {
+          "label": "admin reports",
+          "path": "/admin/reports",
+          "status": "PASS"
+        },
+        {
+          "label": "admin vouchers",
+          "path": "/admin/vouchers",
+          "status": "PASS"
+        }
+      ],
+      "exceptions": 0,
+      "http": [
+        {
+          "route": "/api/auth/refresh",
+          "status": 401,
+          "context": "no session at login"
+        },
+        {
+          "route": "/api/auth/refresh",
+          "status": 401,
+          "context": "no session at login"
+        }
+      ]
+    },
+    {
+      "name": "extras-36600.json",
+      "phase": "before_chat_fix",
+      "steps": [
+        {
+          "label": "login buyer",
+          "path": "/",
+          "status": "PASS"
+        },
+        {
+          "label": "buyer notifications",
+          "path": "/notifications",
+          "status": "PASS"
+        },
+        {
+          "label": "buyer sent chat",
+          "path": "/chat",
+          "status": "PASS"
+        },
+        {
+          "label": "login seller",
+          "path": "/seller/dashboard",
+          "status": "PASS"
+        },
+        {
+          "label": "seller read and replied",
+          "path": "/chat",
+          "status": "PASS"
+        },
+        {
+          "label": "seller returns",
+          "path": "/seller/returns",
+          "status": "PASS"
+        },
+        {
+          "label": "login ui",
+          "path": "/",
+          "status": "PASS"
+        },
+        {
+          "label": "review and approved refund",
+          "path": "/orders/:id",
+          "status": "PASS"
+        },
+        {
+          "label": "buyer wallet credited",
+          "path": "/wallet",
+          "status": "PASS"
+        },
+        {
+          "label": "login admin",
+          "path": "/admin",
+          "status": "PASS"
+        },
+        {
+          "label": "admin ban",
+          "path": "/admin/users",
+          "status": "PASS"
+        },
+        {
+          "label": "admin unban",
+          "path": "/admin/users",
+          "status": "PASS"
+        },
+        {
+          "label": "login buyer",
+          "path": "/",
+          "status": "PASS"
+        }
+      ],
+      "exceptions": 0,
+      "http": [
+        {
+          "route": "/api/auth/refresh",
+          "status": 401,
+          "context": "no session at login"
+        },
+        {
+          "route": "/api/auth/refresh",
+          "status": 401,
+          "context": "no session at login"
+        },
+        {
+          "route": "/api/chat/rooms/:id/read",
+          "status": 401,
+          "context": "pre-fix captured"
+        },
+        {
+          "route": "/api/auth/refresh",
+          "status": 401,
+          "context": "no session at login"
+        },
+        {
+          "route": "/api/auth/refresh",
+          "status": 401,
+          "context": "no session at login"
+        },
+        {
+          "route": "/api/auth/refresh",
+          "status": 401,
+          "context": "no session at login"
+        }
+      ]
+    },
+    {
+      "name": "extended-28580.json",
+      "phase": "before_chat_fix",
+      "steps": [
+        {
+          "label": "login ui",
+          "path": "/",
+          "status": "PASS"
+        },
+        {
+          "label": "read all notifications",
+          "path": "/notifications",
+          "status": "PASS"
+        },
+        {
+          "label": "wallet refund balance after reload",
+          "path": "/wallet",
+          "status": "PASS"
+        },
+        {
+          "label": "order history",
+          "path": "/orders",
+          "status": "PASS"
+        },
+        {
+          "label": "login admin",
+          "path": "/admin",
+          "status": "PASS"
+        },
+        {
+          "label": "admin suspend",
+          "path": "/admin/shops",
+          "status": "PASS"
+        },
+        {
+          "label": "admin reinstate",
+          "path": "/admin/shops",
+          "status": "PASS"
+        },
+        {
+          "label": "login seller",
+          "path": "/seller/dashboard",
+          "status": "PASS"
+        },
+        {
+          "label": "seller mock wallet withdrawal",
+          "path": "/seller/wallet",
+          "status": "PASS"
+        }
+      ],
+      "exceptions": 0,
+      "http": [
+        {
+          "route": "/api/auth/refresh",
+          "status": 401,
+          "context": "no session at login"
+        },
+        {
+          "route": "/api/auth/refresh",
+          "status": 401,
+          "context": "no session at login"
+        },
+        {
+          "route": "/api/auth/refresh",
+          "status": 401,
+          "context": "no session at login"
+        }
+      ]
+    },
+    {
+      "name": "extras-29824.json",
+      "phase": "before_chat_fix",
+      "steps": [
+        {
+          "label": "login buyer",
+          "path": "/",
+          "status": "PASS"
+        },
+        {
+          "label": "advisor cards degraded=false",
+          "path": "/",
+          "status": "PASS"
+        }
+      ],
+      "exceptions": 0,
+      "http": [
+        {
+          "route": "/api/auth/refresh",
+          "status": 401,
+          "context": "no session at login"
+        }
+      ]
+    },
+    {
+      "name": "advisor-e2e-32116.json",
+      "phase": "before_chat_fix",
+      "steps": [
+        {
+          "label": "login buyer",
+          "path": "/",
+          "status": "PASS"
+        },
+        {
+          "label": "advisor cards degraded=true",
+          "path": "/",
+          "status": "PASS"
+        }
+      ],
+      "exceptions": 0,
+      "http": [
+        {
+          "route": "/api/auth/refresh",
+          "status": 401,
+          "context": "no session at login"
+        }
+      ]
+    },
+    {
+      "name": "final-commerce-18632.json",
+      "phase": "after_chat_fix",
+      "steps": [
+        {
+          "label": "login ui",
+          "path": "/",
+          "status": "PASS"
+        },
+        {
+          "label": "wishlist persists",
+          "path": "/wishlist",
+          "status": "PASS"
+        },
+        {
+          "label": "cart persists",
+          "path": "/cart",
+          "status": "PASS"
+        },
+        {
+          "label": "checkout preview",
+          "path": "/checkout",
+          "status": "PASS"
+        },
+        {
+          "label": "COD order detail",
+          "path": "/orders/:id",
+          "status": "PASS"
+        }
+      ],
+      "exceptions": 0,
+      "http": [
+        {
+          "route": "/api/auth/refresh",
+          "status": 401,
+          "context": "no session at login"
+        }
+      ]
+    },
+    {
+      "name": "final-commerce-38140.json",
+      "phase": "after_chat_fix",
+      "steps": [
+        {
+          "label": "login ui",
+          "path": "/",
+          "status": "PASS"
+        },
+        {
+          "label": "buyer role guard after hydrate",
+          "path": "/",
+          "status": "PASS"
+        },
+        {
+          "label": "login seller",
+          "path": "/seller/dashboard",
+          "status": "PASS"
+        },
+        {
+          "label": "seller /seller/dashboard",
+          "path": "/seller/dashboard",
+          "status": "PASS"
+        },
+        {
+          "label": "seller /seller/products",
+          "path": "/seller/products",
+          "status": "PASS"
+        },
+        {
+          "label": "seller /seller/orders",
+          "path": "/seller/orders",
+          "status": "PASS"
+        },
+        {
+          "label": "seller ship",
+          "path": "/seller/orders/:id",
+          "status": "PASS"
+        },
+        {
+          "label": "seller deliver",
+          "path": "/seller/orders/:id",
+          "status": "PASS"
+        },
+        {
+          "label": "seller earnings",
+          "path": "/seller/wallet",
+          "status": "PASS"
+        },
+        {
+          "label": "login admin",
+          "path": "/admin",
+          "status": "PASS"
+        },
+        {
+          "label": "admin users",
+          "path": "/admin/users",
+          "status": "PASS"
+        },
+        {
+          "label": "admin shops",
+          "path": "/admin/shops",
+          "status": "PASS"
+        },
+        {
+          "label": "admin reports",
+          "path": "/admin/reports",
+          "status": "PASS"
+        },
+        {
+          "label": "admin vouchers",
+          "path": "/admin/vouchers",
+          "status": "PASS"
+        }
+      ],
+      "exceptions": 0,
+      "http": [
+        {
+          "route": "/api/auth/refresh",
+          "status": 401,
+          "context": "no session at login"
+        },
+        {
+          "route": "/api/auth/refresh",
+          "status": 401,
+          "context": "no session at login"
+        },
+        {
+          "route": "/api/auth/refresh",
+          "status": 401,
+          "context": "no session at login"
+        }
+      ]
+    },
+    {
+      "name": "chat-37616.json",
+      "phase": "after_chat_fix",
+      "steps": [
+        {
+          "label": "login buyer",
+          "path": "/",
+          "status": "PASS"
+        },
+        {
+          "label": "login seller",
+          "path": "/seller/dashboard",
+          "status": "PASS"
+        },
+        {
+          "label": "live seller receives buyer chat",
+          "path": "/chat",
+          "status": "PASS"
+        },
+        {
+          "label": "live buyer receives seller reply",
+          "path": "/chat",
+          "status": "PASS"
+        },
+        {
+          "label": "home recommendations",
+          "path": "/",
+          "status": "PASS"
+        },
+        {
+          "label": "admin route refused",
+          "path": "/",
+          "status": "PASS"
+        }
+      ],
+      "exceptions": 0,
+      "http": [
+        {
+          "route": "/api/auth/refresh",
+          "status": 401,
+          "context": "no session at login"
+        },
+        {
+          "route": "/api/auth/refresh",
+          "status": 401,
+          "context": "no session at login"
+        }
+      ]
+    }
+  ],
+  "search": {
+    "smoke": {
+      "browser": [
+        {
+          "label": "blank hybrid URL uses keyword catalog",
+          "status": "PASS",
+          "total": 12
+        },
+        {
+          "label": "header keyword query",
+          "status": "PASS",
+          "total": 2
+        },
+        {
+          "label": "switch to dense semantic",
+          "status": "PASS",
+          "total": 12
+        },
+        {
+          "label": "switch to Hybrid RRF",
+          "status": "PASS",
+          "total": 12
+        },
+        {
+          "label": "open hybrid result detail",
+          "status": "PASS"
+        },
+        {
+          "label": "legacy semantic deep link remains valid",
+          "status": "PASS",
+          "total": 12
+        },
+        {
+          "label": "keyword category subtree, brand and price sort",
+          "status": "PASS",
+          "total": 1
+        },
+        {
+          "label": "keyword inclusive price range",
+          "status": "PASS",
+          "total": 1
+        },
+        {
+          "label": "semantic preserves structured filters",
+          "status": "PASS",
+          "total": 1
+        },
+        {
+          "label": "Hybrid preserves all structured filters",
+          "status": "PASS",
+          "total": 1
+        },
+        {
+          "label": "Hybrid price edit and empty filtered result",
+          "status": "PASS",
+          "total": 0
+        },
+        {
+          "label": "semantic keeps edited price",
+          "status": "PASS",
+          "total": 0
+        },
+        {
+          "label": "keyword restores sort and keeps edited price",
+          "status": "PASS",
+          "total": 0
+        },
+        {
+          "label": "Hybrid deep link beyond candidate window",
+          "status": "PASS",
+          "total": 1
+        },
+        {
+          "label": "changing mode resets page to zero",
+          "status": "PASS",
+          "total": 1
+        },
+        {
+          "label": "direct Hybrid deep link restores filters",
+          "status": "PASS",
+          "total": 1
+        },
+        {
+          "label": "reload retains mode and filters",
+          "status": "PASS",
+          "total": 1
+        }
+      ],
+      "jsErrors": 0,
+      "api": [
+        {
+          "mode": "keyword",
+          "label": "name/model",
+          "http": 200,
+          "reason": null,
+          "total": 1,
+          "degraded": false
+        },
+        {
+          "mode": "semantic",
+          "label": "name/model",
+          "http": 200,
+          "reason": null,
+          "total": 12,
+          "degraded": false
+        },
+        {
+          "mode": "hybrid",
+          "label": "name/model",
+          "http": 200,
+          "reason": null,
+          "total": 12,
+          "degraded": false
+        },
+        {
+          "mode": "keyword",
+          "label": "shopping need",
+          "http": 200,
+          "reason": null,
+          "total": 4,
+          "degraded": false
+        },
+        {
+          "mode": "semantic",
+          "label": "shopping need",
+          "http": 200,
+          "reason": null,
+          "total": 12,
+          "degraded": false
+        },
+        {
+          "mode": "hybrid",
+          "label": "shopping need",
+          "http": 200,
+          "reason": null,
+          "total": 12,
+          "degraded": false
+        },
+        {
+          "mode": "keyword",
+          "label": "paraphrase",
+          "http": 200,
+          "reason": null,
+          "total": 2,
+          "degraded": false
+        },
+        {
+          "mode": "semantic",
+          "label": "paraphrase",
+          "http": 200,
+          "reason": null,
+          "total": 12,
+          "degraded": false
+        },
+        {
+          "mode": "hybrid",
+          "label": "paraphrase",
+          "http": 200,
+          "reason": null,
+          "total": 12,
+          "degraded": false
+        },
+        {
+          "mode": "keyword",
+          "label": "no diacritics",
+          "http": 200,
+          "reason": null,
+          "total": 2,
+          "degraded": false
+        },
+        {
+          "mode": "semantic",
+          "label": "no diacritics",
+          "http": 200,
+          "reason": null,
+          "total": 12,
+          "degraded": false
+        },
+        {
+          "mode": "hybrid",
+          "label": "no diacritics",
+          "http": 200,
+          "reason": null,
+          "total": 12,
+          "degraded": false
+        },
+        {
+          "mode": "keyword",
+          "label": "Vietnamese-English",
+          "http": 200,
+          "reason": null,
+          "total": 2,
+          "degraded": false
+        },
+        {
+          "mode": "semantic",
+          "label": "Vietnamese-English",
+          "http": 200,
+          "reason": null,
+          "total": 12,
+          "degraded": false
+        },
+        {
+          "mode": "hybrid",
+          "label": "Vietnamese-English",
+          "http": 200,
+          "reason": null,
+          "total": 12,
+          "degraded": false
+        },
+        {
+          "mode": "keyword",
+          "label": "attributes",
+          "http": 200,
+          "reason": null,
+          "total": 1,
+          "degraded": false
+        },
+        {
+          "mode": "semantic",
+          "label": "attributes",
+          "http": 200,
+          "reason": null,
+          "total": 12,
+          "degraded": false
+        },
+        {
+          "mode": "hybrid",
+          "label": "attributes",
+          "http": 200,
+          "reason": null,
+          "total": 12,
+          "degraded": false
+        },
+        {
+          "mode": "keyword",
+          "label": "accented keyword",
+          "http": 200,
+          "reason": null,
+          "total": 2,
+          "degraded": false
+        },
+        {
+          "mode": "keyword",
+          "label": "unaccented keyword",
+          "http": 200,
+          "reason": null,
+          "total": 2,
+          "degraded": false
+        },
+        {
+          "mode": "keyword",
+          "label": "keyword book category",
+          "http": 200,
+          "reason": null,
+          "total": 0,
+          "degraded": false
+        },
+        {
+          "mode": "semantic",
+          "label": "dense book category",
+          "http": 200,
+          "reason": null,
+          "total": 1,
+          "degraded": false
+        },
+        {
+          "mode": "hybrid",
+          "label": "hybrid book category",
+          "http": 200,
+          "reason": null,
+          "total": 1,
+          "degraded": false
+        },
+        {
+          "mode": "keyword",
+          "label": "shared category subtree, brand and inclusive price range",
+          "http": 200,
+          "reason": null,
+          "total": 1,
+          "degraded": false
+        },
+        {
+          "mode": "semantic",
+          "label": "shared category subtree, brand and inclusive price range",
+          "http": 200,
+          "reason": null,
+          "total": 1,
+          "degraded": false
+        },
+        {
+          "mode": "hybrid",
+          "label": "shared category subtree, brand and inclusive price range",
+          "http": 200,
+          "reason": null,
+          "total": 1,
+          "degraded": false
+        },
+        {
+          "mode": "hybrid",
+          "label": "empty filtered union",
+          "http": 200,
+          "reason": null,
+          "total": 0,
+          "degraded": false
+        },
+        {
+          "mode": "keyword",
+          "label": "keyword browse NEWEST",
+          "http": 200,
+          "reason": null,
+          "total": 12,
+          "degraded": false
+        },
+        {
+          "mode": "hybrid",
+          "label": "full fused window",
+          "http": 200,
+          "reason": null,
+          "total": 12,
+          "degraded": false
+        },
+        {
+          "mode": "hybrid",
+          "label": "fused page 0",
+          "http": 200,
+          "reason": null,
+          "total": 12,
+          "degraded": false
+        },
+        {
+          "mode": "hybrid",
+          "label": "fused page 1",
+          "http": 200,
+          "reason": null,
+          "total": 12,
+          "degraded": false
+        },
+        {
+          "mode": "hybrid",
+          "label": "fused page 2",
+          "http": 200,
+          "reason": null,
+          "total": 12,
+          "degraded": false
+        },
+        {
+          "mode": "hybrid",
+          "label": "fused page 3",
+          "http": 200,
+          "reason": null,
+          "total": 12,
+          "degraded": false
+        },
+        {
+          "mode": "hybrid",
+          "label": "far out-of-range page",
+          "http": 200,
+          "reason": null,
+          "total": 12,
+          "degraded": false
+        },
+        {
+          "mode": "hybrid",
+          "label": "missing query",
+          "http": 400,
+          "reason": null
+        },
+        {
+          "mode": "hybrid",
+          "label": "blank query",
+          "http": 400,
+          "reason": null
+        },
+        {
+          "mode": "semantic",
+          "label": "blank semantic baseline query",
+          "http": 400,
+          "reason": null
+        },
+        {
+          "mode": "keyword",
+          "label": "unknown category",
+          "http": 404,
+          "reason": null
+        },
+        {
+          "mode": "keyword",
+          "label": "invalid price range",
+          "http": 400,
+          "reason": null
+        },
+        {
+          "mode": "semantic",
+          "label": "unknown category",
+          "http": 404,
+          "reason": null
+        },
+        {
+          "mode": "semantic",
+          "label": "invalid price range",
+          "http": 400,
+          "reason": null
+        },
+        {
+          "mode": "hybrid",
+          "label": "unknown category",
+          "http": 404,
+          "reason": null
+        },
+        {
+          "mode": "hybrid",
+          "label": "invalid price range",
+          "http": 400,
+          "reason": null
+        },
+        {
+          "mode": "hybrid",
+          "label": "invalid page",
+          "http": 400,
+          "reason": null
+        },
+        {
+          "mode": "hybrid",
+          "label": "invalid size zero",
+          "http": 400,
+          "reason": null
+        },
+        {
+          "mode": "hybrid",
+          "label": "invalid size above limit",
+          "http": 400,
+          "reason": null
+        }
+      ]
+    },
+    "degraded-es": {
+      "browser": [
+        {
+          "label": "ES outage uses dense-only results",
+          "status": "PASS",
+          "total": 2
+        },
+        {
+          "label": "visible degradation warning in Hybrid",
+          "status": "PASS"
+        }
+      ],
+      "jsErrors": 0,
+      "api": [
+        {
+          "mode": "keyword",
+          "http": 200,
+          "reason": "ELASTICSEARCH_UNAVAILABLE",
+          "total": 2,
+          "degraded": true
+        },
+        {
+          "mode": "semantic",
+          "http": 200,
+          "reason": null,
+          "total": 2,
+          "degraded": false
+        },
+        {
+          "mode": "hybrid",
+          "http": 200,
+          "reason": "ELASTICSEARCH_UNAVAILABLE",
+          "total": 2,
+          "degraded": true
+        },
+        {
+          "mode": "keyword",
+          "http": 200,
+          "reason": "ELASTICSEARCH_UNAVAILABLE",
+          "total": 1,
+          "degraded": true
+        },
+        {
+          "mode": "semantic",
+          "http": 200,
+          "reason": null,
+          "total": 1,
+          "degraded": false
+        },
+        {
+          "mode": "hybrid",
+          "http": 200,
+          "reason": "ELASTICSEARCH_UNAVAILABLE",
+          "total": 1,
+          "degraded": true
+        }
+      ]
+    },
+    "degraded-ai": {
+      "browser": [
+        {
+          "label": "Embedding disabled uses BM25-only results",
+          "status": "PASS",
+          "total": 2
+        },
+        {
+          "label": "visible degradation warning in Hybrid",
+          "status": "PASS"
+        }
+      ],
+      "jsErrors": 0,
+      "api": [
+        {
+          "mode": "keyword",
+          "http": 200,
+          "reason": null,
+          "total": 2,
+          "degraded": false
+        },
+        {
+          "mode": "semantic",
+          "http": 200,
+          "reason": "AI_PROVIDER_UNAVAILABLE",
+          "total": 0,
+          "degraded": true
+        },
+        {
+          "mode": "hybrid",
+          "http": 200,
+          "reason": "AI_PROVIDER_UNAVAILABLE",
+          "total": 2,
+          "degraded": true
+        },
+        {
+          "mode": "keyword",
+          "http": 200,
+          "reason": null,
+          "total": 1,
+          "degraded": false
+        },
+        {
+          "mode": "semantic",
+          "http": 200,
+          "reason": "AI_PROVIDER_UNAVAILABLE",
+          "total": 0,
+          "degraded": true
+        },
+        {
+          "mode": "hybrid",
+          "http": 200,
+          "reason": "AI_PROVIDER_UNAVAILABLE",
+          "total": 1,
+          "degraded": true
+        }
+      ]
+    },
+    "degraded-both": {
+      "browser": [
+        {
+          "label": "Both engines unavailable uses LIKE fallback",
+          "status": "PASS",
+          "total": 2
+        },
+        {
+          "label": "visible degradation warning in Hybrid",
+          "status": "PASS"
+        }
+      ],
+      "jsErrors": 0,
+      "api": [
+        {
+          "mode": "keyword",
+          "http": 200,
+          "reason": "ELASTICSEARCH_UNAVAILABLE",
+          "total": 2,
+          "degraded": true
+        },
+        {
+          "mode": "semantic",
+          "http": 200,
+          "reason": "AI_PROVIDER_UNAVAILABLE",
+          "total": 0,
+          "degraded": true
+        },
+        {
+          "mode": "hybrid",
+          "http": 200,
+          "reason": "ELASTICSEARCH_UNAVAILABLE,AI_PROVIDER_UNAVAILABLE",
+          "total": 2,
+          "degraded": true
+        },
+        {
+          "mode": "keyword",
+          "http": 200,
+          "reason": "ELASTICSEARCH_UNAVAILABLE",
+          "total": 1,
+          "degraded": true
+        },
+        {
+          "mode": "semantic",
+          "http": 200,
+          "reason": "AI_PROVIDER_UNAVAILABLE",
+          "total": 0,
+          "degraded": true
+        },
+        {
+          "mode": "hybrid",
+          "http": 200,
+          "reason": "ELASTICSEARCH_UNAVAILABLE,AI_PROVIDER_UNAVAILABLE",
+          "total": 1,
+          "degraded": true
+        }
+      ]
+    },
+    "recovered": {
+      "browser": [
+        {
+          "label": "Recovered: keyword",
+          "status": "PASS",
+          "total": 2
+        },
+        {
+          "label": "Recovered: semantic",
+          "status": "PASS",
+          "total": 2
+        },
+        {
+          "label": "Recovered: hybrid",
+          "status": "PASS",
+          "total": 2
+        }
+      ],
+      "jsErrors": 0,
+      "api": []
+    }
+  },
+  "chat": {
+    "status": "PASS",
+    "directions": 2,
+    "errors": [],
+    "observations": [
+      {
+        "role": "BUYER",
+        "method": "GET",
+        "action": "/messages",
+        "http": 200
+      },
+      {
+        "role": "BUYER",
+        "method": "POST",
+        "action": "/read",
+        "http": 200
+      },
+      {
+        "role": "SELLER",
+        "method": "GET",
+        "action": "/messages",
+        "http": 200
+      },
+      {
+        "role": "SELLER",
+        "method": "POST",
+        "action": "/read",
+        "http": 200
+      },
+      {
+        "role": "BUYER",
+        "method": "POST",
+        "action": "/messages",
+        "http": 200
+      },
+      {
+        "role": "SELLER",
+        "method": "POST",
+        "action": "/messages",
+        "http": 200
+      }
+    ],
+    "ports": [
+      28080,
+      28080
+    ],
+    "stomp_message_frames": 4
+  }
+}

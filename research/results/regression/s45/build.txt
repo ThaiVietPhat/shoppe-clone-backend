@@ -1,0 +1,42 @@
+[INFO] You have 0 Checkstyle violations.
+[INFO] Tests run: 573, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Analyzed bundle 'shopee-monolith' with 170 classes
+[INFO] Tests run: 252, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Analyzed bundle 'shopee-monolith' with 170 classes
+[INFO] Analyzed bundle 'shopee-monolith' with 170 classes
+[INFO] Analyzed bundle 'shopee-monolith' with 170 classes
+[INFO] All coverage checks have been met.
+[INFO] BUILD SUCCESS
+[INFO] Total time:  14:35 min
+[INFO] Finished at: 2026-12-24T17:02:10+07:00
+INSTRUCTION 19442/23342 83.29%
+BRANCH 1349/1991 67.75%
+LINE 4373/5196 84.16%
+eslint 0
+tsc 0
+warning  'FacebookIcon' is defined but never used  @typescript-eslint/no-unused-vars
+warning  'FacebookIcon' is defined but never used  @typescript-eslint/no-unused-vars
+warning  'cn' is defined but never used  @typescript-eslint/no-unused-vars
+warning  'User' is defined but never used  @typescript-eslint/no-unused-vars
+warning  'Badge' is defined but never used  @typescript-eslint/no-unused-vars
+warning  'api' is defined but never used    @typescript-eslint/no-unused-vars
+warning  'PUBLIC_PATHS' is assigned a value but never used   @typescript-eslint/no-unused-vars
+warning  'SELLER_PATHS' is assigned a value but never used   @typescript-eslint/no-unused-vars
+warning  'ADMIN_PATHS' is assigned a value but never used    @typescript-eslint/no-unused-vars
+warning  'AUTH_REQUIRED' is assigned a value but never used  @typescript-eslint/no-unused-vars
+10 problems (0 errors, 10 warnings)
+Next.js 15.5.19
+Compiled successfully in 3.9min
+Generating static pages (35/35)
+/admin/users                         1.71 kB         178 kB
+/chat                                5.11 kB         175 kB
+/search                              3.82 kB         189 kB
+/seller/products                     8.66 kB         184 kB
+Chrome CDP observed on localhost:28080
+login buyer /
+login seller /seller/dashboard
+live seller receives buyer chat /chat
+live buyer receives seller reply /chat
+WebSocket ports [ '28080', '28080' ] STOMP message frames 4
+home recommendations /
+admin route refused /

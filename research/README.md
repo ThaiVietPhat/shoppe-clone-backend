@@ -1,6 +1,8 @@
 # Thực nghiệm tìm kiếm sản phẩm tiếng Việt
 
-Tiến trình hiện tại là pilot S3 trên hệ thống Shoppe qua ba phương pháp BM25, dense exact và Hybrid RRF. Phạm vi chính thức cần thống nhất với GVHD. Kết quả pilot hỗ trợ kiểm tra nguồn dữ liệu, đồng bộ index và giao thức chấm nhãn. Bộ judgment hiện tại là nhãn thử có hỗ trợ AI, chưa qua người chấm độc lập.
+Đã chạy [S4 pilot trên 96 sản phẩm và 24 truy vấn](results/pilot/s4-2026-12-24T08-43-08-313Z/README.md) với BM25, dense exact và Hybrid RRF. Bộ nhãn thử có hỗ trợ AI, đang chờ người chấm độc lập và GVHD xác nhận phạm vi.
+
+**Bàn giao S4.5 ngày 24/12/2026.** [Ma trận hồi quy buyer, seller, admin và Search](results/regression/s45/README.md) kèm [bằng chứng Chrome](results/regression/s45/evidence.json) và [cách chạy lại ca chat](results/regression/s45/README.md#ca-lỗi-chat-và-cách-chạy-lại). Backend kiểm tra trên mã ứng dụng `5cf3446`. Frontend đã sửa khôi phục phiên khi mở phòng chat tại [shoppe-clone-web@92f2d2f](https://github.com/ThaiVietPhat/shoppe-clone-web/commit/92f2d2f). Tính lại điểm từ raw S4 và audit 96 ID đều khớp. Bước tiếp theo là thống nhất phạm vi với GVHD, chuẩn bị nhãn do người chấm và khóa protocol trước benchmark chính thức.
 
 Xem [ghi nhận S3](notes/dataset.md) về nguồn, quy mô, kiểm chứng thực tế và quyết định cho S4.
 
@@ -54,6 +56,29 @@ Pool lấy page 0, size 30 của cả ba endpoint, gộp ID duy nhất và thêm
 
 Mở file review CSV bằng chế độ nhập UTF-8 của spreadsheet hoặc trình soạn thảo CSV. Chấm theo cặp query–product, đọc intent và tiêu chí của từng query. Chỉ nhập `grade` (0/1/2), `judge_id` và `reason`; giữ nguyên query_id, product_id. Ô grade trống là unjudged. Người chấm thứ hai có thể chấm file overlap riêng và đối chiếu sau khi hoàn tất. Xử lý bất đồng trước khi khóa qrels chính thức. Tách nhãn pilot do AI hỗ trợ khỏi nhãn được người chấm xác nhận.
 
+## Chạy và tính lại benchmark S4 pilot
+
+Dùng Node 24 và JDK 21 (`java`, `javac` trong PATH). Để tính lại điểm từ dữ liệu đã thu, chạy tại root backend. Lệnh chỉ đọc các lượt HTTP đã lưu và tạo lại bảng dẫn xuất trong thư mục run.
+
+```powershell
+node --test research/scripts/search-metrics.test.mjs
+node research/scripts/evaluate-pilot.mjs s4-2026-12-24T08-43-08-313Z
+```
+
+Để **đo mới**, chuẩn bị snapshot và index theo phần S3. Khi đã có volume pilot đồng bộ, chỉ cần khởi động backend riêng và chạy collector. Backend gọi dịch vụ embedding bằng cấu hình local. Mỗi lượt đo ghi vào thư mục mới. Dùng tên thư mục mà collector in ra cho evaluator.
+
+```powershell
+pwsh -NoProfile -File research/scripts/start-pilot.ps1
+node research/scripts/benchmark-pilot.mjs
+$run = Get-ChildItem research/results/pilot -Directory -Filter 's4-*' |
+    Sort-Object Name -Descending | Select-Object -First 1
+node research/scripts/evaluate-pilot.mjs $run.Name
+```
+
+Collector kiểm tra checksum dữ liệu, audit DB/ES/embedding trước và sau, gửi request tuần tự. Lịch chạy sắp tăng theo SHA-256 của `seed:phase:replicate:query_id:method`. Warm-up 6 dev, latency 18 test, quality cả 24 query. Latency lấy từng mẫu HTTP một lần. Quality retry lỗi tạm, degraded, 429 hoặc 5xx trong giới hạn cấu hình. BM25 và Dense phải đủ mọi lần lặp khỏe cho cùng truy vấn. API Hybrid được so riêng với kết quả ghép cặp. Xem log lỗi trong `failures.csv` và danh sách loại trong `excluded.csv`.
+
+Evaluator kiểm tra checksum, ID duy nhất, snapshot và lịch đo. Adapter Java biên dịch trực tiếp hàm fusion hiện hành trong thư mục tạm và gọi theo batch. Mỗi ID phải thuộc snapshot ACTIVE đã audit. Bản replay này dùng tập 96 ID từ qrels pilot phủ toàn catalog. Trước khi áp dụng cho qrels pooling thưa, cần chuyển sang danh sách ID đủ điều kiện của snapshot chính thức và khóa lại protocol. Giữ các file nhãn tạm ở trạng thái pilot.
+
 ## Thư mục
 
 | Đường dẫn | Nội dung |
@@ -61,6 +86,7 @@ Mở file review CSV bằng chế độ nhập UTF-8 của spreadsheet hoặc tr
 | `research/config/` | Nguồn khóa revision/seed, Compose riêng và draft experiment |
 | `research/data/pilot/` | Catalog snapshot, manifest, topics, queries, split, qrels, evidence, phiếu chấm |
 | `research/results/pilot/` | Audit, metadata môi trường, ranked runs, pool, kiểm tra lặp |
+| `research/results/regression/s45/` | Ma trận, tóm tắt build và bằng chứng API/Chrome đã ẩn định danh QA |
 | `research/scripts/` | Tạo snapshot/nhãn, khởi động/seed/index, lấy pool, kiểm tra |
 | `research/notes/` | Báo cáo bàn giao local |
 

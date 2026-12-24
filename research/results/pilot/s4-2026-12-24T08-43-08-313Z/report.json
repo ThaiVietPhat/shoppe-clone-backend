@@ -1,0 +1,162 @@
+{
+  "run_id": "s4-2026-12-24T08-43-08-313Z",
+  "label_status": "provisional_not_human_verified",
+  "snapshot": "s3-pilot-94e658d41bf0",
+  "fusion_source_sha256": "504e6c65ddc45990593ad8ba506f186cdffae9315e355c260f509207b2f13d7a",
+  "evaluator_sha256": "8f47ab742a69299e12548277c16c49a1b4b385c74bba02495f8afcd1b20ab333",
+  "dependencies": {
+    "search-metrics.mjs": "bf7d40e7a3a24209d43ac675521f5bfb66ba869cdd8f7194c47107c18c216095",
+    "pilot-fusion.mjs": "448b74f1eb89dd968e9d5744bd436a3b6d4dc103d0ff35090e7708a72b050767",
+    "PilotFusion.java": "a75bb05a8be1654df347c4c17386971e641062beae4162ae582847d26187216c",
+    "s3-data.mjs": "d01bd2460c0e66d6f9f5d1f51d92f37f0df5c2f3a778f409dd72404ca9c1f4b3"
+  },
+  "attempts": 396,
+  "failures": 0,
+  "excluded": [],
+  "timings": {
+    "bm25": {
+      "p50_ms": 51.608399999997346,
+      "p95_ms": 114.60169999999925,
+      "valid_samples": 54,
+      "failed_samples": 0
+    },
+    "dense_exact": {
+      "p50_ms": 422.519500000024,
+      "p95_ms": 494.98659999998927,
+      "valid_samples": 54,
+      "failed_samples": 0
+    },
+    "hybrid_rrf": {
+      "p50_ms": 479.00730000000476,
+      "p95_ms": 580.2697000000044,
+      "valid_samples": 54,
+      "failed_samples": 0
+    }
+  },
+  "test": [
+    {
+      "split": "test",
+      "group": "all",
+      "method": "bm25",
+      "n": 18,
+      "zero_idcg": 0,
+      "no_positive": 0,
+      "ndcg10": 0.8974535224063244,
+      "precision5": 0.4000000000000001,
+      "recall10": 0.9444444444444444,
+      "mrr10": 0.9629629629629631,
+      "judged10": 0.8666666666666667,
+      "returned10": 8.666666666666666
+    },
+    {
+      "split": "test",
+      "group": "all",
+      "method": "dense_exact",
+      "n": 18,
+      "zero_idcg": 0,
+      "no_positive": 0,
+      "ndcg10": 0.912162687423637,
+      "precision5": 0.43333333333333335,
+      "recall10": 0.9861111111111112,
+      "mrr10": 0.8703703703703705,
+      "judged10": 1,
+      "returned10": 10
+    },
+    {
+      "split": "test",
+      "group": "all",
+      "method": "hybrid_rrf",
+      "n": 18,
+      "zero_idcg": 0,
+      "no_positive": 0,
+      "ndcg10": 0.9189964378149025,
+      "precision5": 0.4444444444444444,
+      "recall10": 0.9722222222222222,
+      "mrr10": 0.9074074074074076,
+      "judged10": 1,
+      "returned10": 10
+    },
+    {
+      "split": "test",
+      "group": "all",
+      "method": "dense_exact-bm25",
+      "n": 18,
+      "zero_idcg": 0,
+      "no_positive": 0,
+      "ndcg10": 0.014709165017312707,
+      "precision5": 0.033333333333333354,
+      "recall10": 0.041666666666666664,
+      "mrr10": -0.0925925925925926,
+      "judged10": 0.13333333333333333,
+      "returned10": 1.3333333333333333
+    },
+    {
+      "split": "test",
+      "group": "all",
+      "method": "hybrid_rrf-bm25",
+      "n": 18,
+      "zero_idcg": 0,
+      "no_positive": 0,
+      "ndcg10": 0.02154291540857826,
+      "precision5": 0.04444444444444443,
+      "recall10": 0.027777777777777776,
+      "mrr10": -0.05555555555555555,
+      "judged10": 0.13333333333333333,
+      "returned10": 1.3333333333333333
+    },
+    {
+      "split": "test",
+      "group": "all",
+      "method": "hybrid_rrf-dense_exact",
+      "n": 18,
+      "zero_idcg": 0,
+      "no_positive": 0,
+      "ndcg10": 0.006833750391265553,
+      "precision5": 0.011111111111111089,
+      "recall10": -0.013888888888888888,
+      "mrr10": 0.03703703703703704,
+      "judged10": 0,
+      "returned10": 0
+    }
+  ],
+  "examples": [
+    {
+      "query_id": "Q017",
+      "split": "test",
+      "group": "synonym",
+      "method": "hybrid_rrf-dense_exact",
+      "ndcg10": -0.15559537618919117,
+      "precision5": -0.20000000000000004,
+      "recall10": -0.25,
+      "mrr10": 0,
+      "judged10": 0,
+      "returned10": 0
+    },
+    {
+      "query_id": "Q016",
+      "split": "test",
+      "group": "attribute",
+      "method": "hybrid_rrf-dense_exact",
+      "ndcg10": -0.057405108914033276,
+      "precision5": 0,
+      "recall10": 0,
+      "mrr10": -0.16666666666666669,
+      "judged10": 0,
+      "returned10": 0
+    },
+    {
+      "query_id": "Q018",
+      "split": "test",
+      "group": "need",
+      "method": "hybrid_rrf-dense_exact",
+      "ndcg10": -0.0569553016528358,
+      "precision5": -0.20000000000000018,
+      "recall10": 0,
+      "mrr10": 0,
+      "judged10": 0,
+      "returned10": 0
+    }
+  ],
+  "sensitivity_test": 54,
+  "same_order_test": 54
+}

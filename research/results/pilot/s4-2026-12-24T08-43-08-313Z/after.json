@@ -1,0 +1,14 @@
+{
+  "snapshot_id": "s3-pilot-94e658d41bf0",
+  "products_sha256": "94e658d41bf0dbd92ab4f287ce18ef741b2dcab7c270b120f7d2f47109127c65",
+  "catalog_products": 96,
+  "es_documents": 96,
+  "valid_embeddings": 96,
+  "pending_publications": 0,
+  "embedding_vectors_sha256": "4851c2de217a69a023ac04acad2917e6425730e6af8fed69effb89438f7b0873",
+  "missing_es": [],
+  "missing_embeddings": [],
+  "extra_es": [],
+  "extra_embeddings": [],
+  "synchronized": true
+}
