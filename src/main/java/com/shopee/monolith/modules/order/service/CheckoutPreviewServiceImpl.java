@@ -106,7 +106,8 @@ public class CheckoutPreviewServiceImpl implements CheckoutPreviewService {
             String shopName = shop != null ? shop.name() : null;
 
             List<CheckoutPreviewItemResult> itemResults = shopItems.stream()
-                    .map(r -> buildItemResult(r.cart(), r.variant(), r.product(), r.reason()))
+                    .map(r -> buildItemResult(r.cart(), r.variant(), r.product(),
+                            shop != null && shop.suspended() ? InvalidReasonCode.PRODUCT_INACTIVE : r.reason()))
                     .toList();
 
             BigDecimal subtotal = itemResults.stream()
@@ -132,7 +133,8 @@ public class CheckoutPreviewServiceImpl implements CheckoutPreviewService {
         BigDecimal totalFee = shopGroups.stream()
                 .map(CheckoutPreviewShopGroup::shippingFee)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        boolean allValid = resolved.stream().allMatch(r -> r.reason() == null);
+        boolean allValid = invalidItems.isEmpty() && shopGroups.stream()
+                .flatMap(group -> group.items().stream()).allMatch(CheckoutPreviewItemResult::valid);
 
         BigDecimal grandTotal = totalSubtotal.add(totalFee);
         BigDecimal discountAmount = null;

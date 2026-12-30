@@ -1,6 +1,7 @@
 package com.shopee.monolith.modules.recommendation.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -29,4 +30,9 @@ public record ChatRecommendRequest(
         @Schema(description = "Maximum number of products to return", example = "5")
         Integer limit
 ) {
+    @AssertTrue(message = "Minimum price must not exceed maximum price")
+    @Schema(hidden = true)
+    public boolean isPriceRangeValid() {
+        return minPrice == null || maxPrice == null || minPrice.compareTo(maxPrice) <= 0;
+    }
 }

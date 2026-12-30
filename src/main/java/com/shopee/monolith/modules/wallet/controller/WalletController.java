@@ -3,6 +3,7 @@ package com.shopee.monolith.modules.wallet.controller;
 import com.shopee.monolith.common.exception.AppException;
 import com.shopee.monolith.common.exception.ErrorCode;
 import com.shopee.monolith.common.response.ApiResponse;
+import com.shopee.monolith.common.response.PageRequests;
 import com.shopee.monolith.common.response.PagedResponse;
 import com.shopee.monolith.modules.auth.dto.internal.AccessTokenClaims;
 import com.shopee.monolith.modules.wallet.dto.request.WithdrawRequest;
@@ -14,7 +15,6 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -49,7 +49,7 @@ public class WalletController {
         requireAuthenticated(claims);
         int cappedSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
         return ApiResponse.success(walletService.listTransactions(
-                claims.userId(), PageRequest.of(Math.max(page, 0), cappedSize)));
+                claims.userId(), PageRequests.of(Math.max(page, 0), cappedSize)));
     }
 
     @Operation(

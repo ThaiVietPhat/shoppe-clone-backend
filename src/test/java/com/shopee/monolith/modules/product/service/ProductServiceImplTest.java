@@ -500,7 +500,7 @@ class ProductServiceImplTest {
 
     @Test
     void listProductsShouldReturnPagedResponse() {
-        Pageable pageable = PageRequest.of(0, 20, org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "createdAt"));
+        Pageable pageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id")));
         Page<Product> page = new PageImpl<>(List.of(product), pageable, 1);
 
         when(productRepository.findAll(pageable)).thenReturn(page);
@@ -519,7 +519,7 @@ class ProductServiceImplTest {
 
     @Test
     void listProductsByShopShouldReturnPagedResponse() {
-        Pageable pageable = PageRequest.of(0, 20, org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "createdAt"));
+        Pageable pageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id")));
         Page<Product> page = new PageImpl<>(List.of(product), pageable, 1);
 
         when(productRepository.findAllByShopId(shopId, pageable)).thenReturn(page);
@@ -561,7 +561,7 @@ class ProductServiceImplTest {
                 .rating(BigDecimal.valueOf(4.85))
                 .build();
         Pageable pageable = PageRequest.of(0, 20,
-                Sort.by(Sort.Direction.DESC, "createdAt"));
+                Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id")));
         Page<Product> page = new PageImpl<>(List.of(activeProduct), pageable, 1);
 
         when(productRepository.findAllByStatus(ProductStatus.ACTIVE, pageable)).thenReturn(page);
@@ -600,7 +600,7 @@ class ProductServiceImplTest {
                 .name("iPhone 15")
                 .build();
         Pageable pageable = PageRequest.of(0, 20,
-                Sort.by(Sort.Direction.DESC, "createdAt"));
+                Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id")));
         Page<Product> page = new PageImpl<>(List.of(activeProduct), pageable, 1);
 
         when(productRepository.findAllByStatus(ProductStatus.ACTIVE, pageable)).thenReturn(page);

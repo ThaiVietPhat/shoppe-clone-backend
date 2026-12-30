@@ -23,6 +23,7 @@ import lombok.Data;
 import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -113,6 +114,27 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void missingUploadPartShouldReturn400() throws Exception {
+        mockMvc.perform(multipart("/dummy/upload"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+    }
+
+    @Test
+    void unsupportedRequestBodyShouldReturn415() throws Exception {
+        mockMvc.perform(post("/dummy/validation").contentType(MediaType.TEXT_PLAIN).content("invalid"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.code").value(415));
+    }
+
+    @Test
+    void unknownRouteShouldReturn404() throws Exception {
+        mockMvc.perform(get("/dummy/absent"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(404));
+    }
+
+    @Test
     void shouldHandleMissingServletRequestParameterException() throws Exception {
         mockMvc.perform(get("/dummy/required-param"))
                 .andExpect(status().isBadRequest())
@@ -130,6 +152,10 @@ class GlobalExceptionHandlerTest {
 
         @PostMapping("/dummy/validation")
         public void throwValidationException(@RequestBody @Valid DummyPayload payload) {
+        }
+
+        @PostMapping(value = "/dummy/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+        public void upload(@RequestParam("file") org.springframework.web.multipart.MultipartFile file) {
         }
 
         @GetMapping("/dummy/constraint-violation")

@@ -45,6 +45,7 @@ public enum ErrorCode {
 
     // ==================== Shop ====================
     SHOP_NOT_FOUND(404, "Shop not found"),
+    SHOP_SUSPENDED(409, "Shop is suspended"),
     SHOP_ALREADY_EXISTS(409, "User already owns a shop"),
     SHOP_OWNER_REQUIRED(403, "Only the shop owner can perform this action"),
     SHOP_ALREADY_SUSPENDED(409, "Shop is already suspended"),

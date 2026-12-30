@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -59,9 +60,10 @@ public class SearchController {
             @RequestParam(required = false) BigDecimal priceMax,
 
             @Parameter(description = "Sort: RELEVANCE (default), PRICE_ASC, PRICE_DESC, NEWEST")
+            @Pattern(regexp = "RELEVANCE|PRICE_ASC|PRICE_DESC|NEWEST")
             @RequestParam(defaultValue = "RELEVANCE") String sort,
 
-            @Parameter(description = "Page index (0-indexed)")
+            @Parameter(description = "Page index (0-indexed). The result window (page + 1) × size must not exceed 10,000.")
             @RequestParam(defaultValue = "0") @Min(0) int page,
 
             @Parameter(description = "Page size (max 50)")

@@ -44,5 +44,5 @@ public record CreateProductRequest(
         Map<String, Object> attributes,
 
         @Schema(description = "List of media asset IDs to attach to this product on creation")
-        List<UUID> mediaIds
+        List<@NotNull UUID> mediaIds
 ) {}

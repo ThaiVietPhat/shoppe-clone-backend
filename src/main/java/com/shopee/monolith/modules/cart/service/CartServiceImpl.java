@@ -32,6 +32,19 @@ public class CartServiceImpl implements CartService {
     private final ProductService productService;
     private final CartProperties cartProperties;
 
+    // The checkout version must describe the same selection and quantities that the order reserves.
+    private static final RedisScript<List> SELECTED_SNAPSHOT_SCRIPT = RedisScript.of("""
+            local snapshot = {redis.call('get', KEYS[2]) or '0'}
+            for _, id in ipairs(redis.call('smembers', KEYS[3])) do
+                local quantity = redis.call('hget', KEYS[1], id)
+                if quantity then
+                    table.insert(snapshot, id)
+                    table.insert(snapshot, quantity)
+                end
+            end
+            return snapshot
+            """, List.class);
+
     // KEYS[1]=items KEYS[2]=version KEYS[3]=selected
     // ARGV[1]=version_to_match
     private static final RedisScript<Long> CLEAR_CART_SCRIPT = RedisScript.of(
@@ -71,7 +84,8 @@ public class CartServiceImpl implements CartService {
     // KEYS[1]=items KEYS[2]=version KEYS[3]=selected
     // ARGV[1]=variantId ARGV[2]=qty ARGV[3]=ttl
     private static final RedisScript<Long> UPDATE_ITEM_SCRIPT = RedisScript.of(
-            "redis.call('hset', KEYS[1], ARGV[1], ARGV[2])\n"
+            "if redis.call('hexists', KEYS[1], ARGV[1]) == 0 then return -1 end\n"
+            + "redis.call('hset', KEYS[1], ARGV[1], ARGV[2])\n"
             + "redis.call('incr', KEYS[2])\n"
             + "redis.call('expire', KEYS[1], tonumber(ARGV[3]))\n"
             + "redis.call('expire', KEYS[2], tonumber(ARGV[3]))\n"
@@ -198,7 +212,7 @@ public class CartServiceImpl implements CartService {
                         .price(summary.price())
                         .coverImageUrl(summary.coverImageUrl())
                         .availableStock(summary.availableStock())
-                        .checkoutEligible(summary.checkoutEligible())
+                        .checkoutEligible(summary.checkoutEligible() && quantity <= summary.availableStock())
                         .quantity(quantity)
                         .selected(selected.contains(variantId.toString()))
                         .build());
@@ -270,13 +284,19 @@ public class CartServiceImpl implements CartService {
         }
 
         try {
-            stringRedisTemplate.execute(
+            Long result = stringRedisTemplate.execute(
                     UPDATE_ITEM_SCRIPT,
                     List.of(getItemsKey(userId), getVersionKey(userId), getSelectedKey(userId)),
                     variantId.toString(),
                     String.valueOf(quantity),
                     String.valueOf(cartProperties.getTtl().toSeconds())
             );
+            if (result == null) {
+                throw new AppException(ErrorCode.SERVICE_UNAVAILABLE);
+            }
+            if (result == -1L) {
+                throw new AppException(ErrorCode.INVALID_REQUEST);
+            }
         } catch (AppException e) {
             throw e;
         } catch (Exception e) {
@@ -406,24 +426,13 @@ public class CartServiceImpl implements CartService {
             throw new AppException(ErrorCode.INVALID_REQUEST);
         }
         try {
-            Set<String> selectedMembers = stringRedisTemplate.opsForSet().members(getSelectedKey(userId));
-            String versionStr = stringRedisTemplate.opsForValue().get(getVersionKey(userId));
-            long version = versionStr != null ? Long.parseLong(versionStr) : 0L;
-
-            if (selectedMembers == null || selectedMembers.isEmpty()) {
-                return CartSnapshot.builder().userId(userId).items(List.of()).version(version).build();
-            }
-
-            List<String> memberList = new ArrayList<>(selectedMembers);
-            List<Object> quantities = stringRedisTemplate.opsForHash().multiGet(
-                    getItemsKey(userId), new ArrayList<>(memberList));
+            List<?> snapshot = stringRedisTemplate.execute(SELECTED_SNAPSHOT_SCRIPT,
+                    List.of(getItemsKey(userId), getVersionKey(userId), getSelectedKey(userId)));
+            long version = Long.parseLong((String) snapshot.getFirst());
             List<CartSnapshotItem> items = new ArrayList<>();
-            for (int i = 0; i < memberList.size(); i++) {
-                Object qtyObj = quantities.get(i);
-                if (qtyObj != null) {
-                    items.add(new CartSnapshotItem(UUID.fromString(memberList.get(i)),
-                            Integer.parseInt(qtyObj.toString())));
-                }
+            for (int i = 1; i < snapshot.size(); i += 2) {
+                items.add(new CartSnapshotItem(UUID.fromString((String) snapshot.get(i)),
+                        Integer.parseInt((String) snapshot.get(i + 1))));
             }
             return CartSnapshot.builder().userId(userId).items(items).version(version).build();
         } catch (Exception e) {

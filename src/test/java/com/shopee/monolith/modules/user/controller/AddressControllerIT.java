@@ -110,6 +110,23 @@ class AddressControllerIT extends BasePostgresRedisIntegrationTest {
     }
 
     @Test
+    void createAddressWhenPhoneOrFieldSizeInvalidShouldReturn400() throws Exception {
+        AddressRequest request = AddressRequest.builder()
+                .recipientName("QA").phone("0900000000").addressLine("Test")
+                .wardCode("1").wardName("Ward").districtCode("2").districtName("District")
+                .provinceCode("3").provinceName("Province").isDefault(false).build();
+        String json = objectMapper.writeValueAsString(request);
+        for (String invalid : java.util.List.of(json.replace("0900000000", "0|00000000"),
+                json.replace("Test", "a".repeat(256)), json.replace("Ward", "a".repeat(101)))) {
+            mockMvc.perform(post("/api/addresses")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(invalid))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
     void createAddressWhenAnonymousShouldReturn401() throws Exception {
         AddressRequest request = AddressRequest.builder()
                 .recipientName("John Doe")

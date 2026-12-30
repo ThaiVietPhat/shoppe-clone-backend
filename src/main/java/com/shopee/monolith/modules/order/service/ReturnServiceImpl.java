@@ -5,6 +5,9 @@ import com.shopee.monolith.common.exception.ErrorCode;
 import com.shopee.monolith.common.response.PagedResponse;
 import com.shopee.monolith.modules.inventory.dto.command.RestockInventoryCommand;
 import com.shopee.monolith.modules.inventory.service.InventoryService;
+import com.shopee.monolith.modules.media.dto.internal.MediaOwnerTypeCode;
+import com.shopee.monolith.modules.media.dto.internal.MediaPurposeCode;
+import com.shopee.monolith.modules.media.service.MediaService;
 import com.shopee.monolith.modules.order.config.ReturnProperties;
 import com.shopee.monolith.modules.order.dto.request.RequestReturnRequest;
 import com.shopee.monolith.modules.order.dto.request.ResolveReturnRequest;
@@ -52,6 +55,7 @@ public class ReturnServiceImpl implements ReturnService {
     private final WalletService walletService;
     private final InventoryService inventoryService;
     private final ShopService shopService;
+    private final MediaService mediaService;
     private final ReturnProperties returnProperties;
     private final Clock clock;
 
@@ -71,6 +75,7 @@ public class ReturnServiceImpl implements ReturnService {
             throw new AppException(ErrorCode.RETURN_WINDOW_EXPIRED);
         }
 
+        validateEvidence(buyerId, request.evidenceMediaIds());
         Return newReturn = Return.builder()
                 .orderId(orderId)
                 .buyerId(buyerId)
@@ -179,11 +184,25 @@ public class ReturnServiceImpl implements ReturnService {
                 .orElseThrow(() -> new AppException(ErrorCode.SHOP_NOT_FOUND));
     }
 
+    private void validateEvidence(UUID buyerId, List<UUID> mediaIds) {
+        if (mediaIds == null) {
+            return;
+        }
+        for (UUID mediaId : mediaIds) {
+            var media = mediaService.getMediaById(mediaId);
+            if (media.ownerType() != MediaOwnerTypeCode.USER || !buyerId.equals(media.ownerId())
+                    || media.purpose() != MediaPurposeCode.RETURN_EVIDENCE) {
+                throw new AppException(ErrorCode.INVALID_REQUEST);
+            }
+        }
+    }
+
     private List<ReturnEvidence> saveEvidence(UUID returnId, List<UUID> mediaIds) {
         if (mediaIds == null || mediaIds.isEmpty()) {
             return List.of();
         }
         List<ReturnEvidence> evidence = mediaIds.stream()
+                .distinct()
                 .<ReturnEvidence>map(mediaId -> ReturnEvidence.builder().returnId(returnId).mediaId(mediaId).build())
                 .toList();
         return returnEvidenceRepository.saveAll(evidence);

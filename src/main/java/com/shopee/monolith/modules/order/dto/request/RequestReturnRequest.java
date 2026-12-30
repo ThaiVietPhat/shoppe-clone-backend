@@ -14,5 +14,5 @@ public record RequestReturnRequest(
         @Size(max = 2000)
         String description,
 
-        List<UUID> evidenceMediaIds
+        List<@NotNull UUID> evidenceMediaIds
 ) {}

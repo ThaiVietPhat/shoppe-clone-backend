@@ -158,6 +158,28 @@ class CartControllerIT extends BasePostgresRedisIntegrationTest {
     }
 
     @Test
+    void updateItemAfterRemovalShouldNotRecreateItem() throws Exception {
+        cartService.addItem(buyer.getId(), new AddCartItemRequest(variant.getId(), 1));
+        cartService.removeItem(buyer.getId(), variant.getId());
+        mockMvc.perform(patch("/api/cart/items/{variantId}", variant.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + buyerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantity\":2}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/cart").header(HttpHeaders.AUTHORIZATION, "Bearer " + buyerToken))
+                .andExpect(jsonPath("$.data.items").isEmpty());
+    }
+
+    @Test
+    void selectItemsWithNullVariantIdShouldReturnBadRequest() throws Exception {
+        mockMvc.perform(post("/api/cart/items/select")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + buyerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"variantIds\":[null]}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void authenticatedCrudOperationsShouldSucceed() throws Exception {
         // 1. Get Cart (Should be empty)
         mockMvc.perform(get("/api/cart")

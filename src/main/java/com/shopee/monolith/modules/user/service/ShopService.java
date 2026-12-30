@@ -18,6 +18,9 @@ public interface ShopService {
 
     ShopResponse getShopById(UUID shopId);
 
+    /** Hold the shop's selling status stable until the checkout transaction commits. */
+    void requireActiveShopForCheckout(UUID shopId);
+
     ShopResponse updateShop(UUID ownerId, UpdateShopRequest request);
 
     Optional<ShopLookupData> findShopLookupDataById(UUID shopId);

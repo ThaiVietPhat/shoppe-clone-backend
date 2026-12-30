@@ -2,6 +2,7 @@ package com.shopee.monolith.modules.product.dto.request;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Builder;
 
@@ -38,5 +39,5 @@ public record UpdateProductRequest(
         Map<String, Object> attributes,
 
         @Schema(description = "Replacement list of media asset IDs (replaces current attachment order)")
-        List<UUID> mediaIds
+        List<@NotNull UUID> mediaIds
 ) {}

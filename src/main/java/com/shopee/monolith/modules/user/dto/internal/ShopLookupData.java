@@ -11,5 +11,6 @@ public record ShopLookupData(
         UUID ownerId,
         String name,
         String description,
-        BigDecimal rating
+        BigDecimal rating,
+        boolean suspended
 ) {}

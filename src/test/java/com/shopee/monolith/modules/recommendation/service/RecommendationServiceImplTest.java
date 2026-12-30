@@ -124,6 +124,27 @@ class RecommendationServiceImplTest {
     }
 
     @Test
+    void homeRecommendationsShouldSlicePersonalizedRankingBeforeFillingWithDistinctTrendingProducts() {
+        UUID userId = UUID.randomUUID();
+        EmbeddingModel embeddingModel = mock(EmbeddingModel.class);
+        when(cartService.getSnapshot(userId)).thenReturn(CartSnapshot.builder()
+                .userId(userId)
+                .items(List.of(CartSnapshotItem.builder().variantId(variantId).quantity(1).build()))
+                .version(1)
+                .build());
+        when(productService.loadActiveProductCardsByVariantIds(List.of(variantId))).thenReturn(List.of(fallbackCard));
+        when(embeddingModelProvider.getIfAvailable()).thenReturn(embeddingModel);
+        when(embeddingModel.embed(any(String.class))).thenReturn(new float[]{0.1f, 0.2f});
+        when(productEmbeddingRepository.findSimilarProductIdStrings(anyString(), eq(80)))
+                .thenReturn(List.of(semanticProductId.toString()));
+
+        assertEquals(semanticProductId, service.homeRecommendations(userId, 0, 1).items().getFirst().product().id());
+        assertEquals(productId, service.homeRecommendations(userId, 1, 1).items().getFirst().product().id());
+        assertTrue(service.homeRecommendations(userId, 2, 1).items().isEmpty());
+        verify(productService).listNewestActiveIdsExcluding(List.of(semanticProductId, productId), 0L, 1);
+    }
+
+    @Test
     void homeRecommendationsWhenLoggedInShouldUseCartAndSemanticReasons() {
         UUID userId = UUID.randomUUID();
         EmbeddingModel embeddingModel = mock(EmbeddingModel.class);
@@ -253,6 +274,24 @@ class RecommendationServiceImplTest {
         assertEquals(1, response.items().size());
         assertEquals(productId, response.items().get(0).product().id());
         assertEquals(List.of(RecommendationReasonCode.TRENDING), response.items().get(0).reasonCodes());
+    }
+
+    @Test
+    void chatRecommendationsShouldHonorPriceCeilingEvenWhenAiFailsAndCartHasExpensiveItem() {
+        UUID userId = UUID.randomUUID();
+        when(cartService.getSnapshot(userId)).thenReturn(CartSnapshot.builder()
+                .userId(userId)
+                .items(List.of(CartSnapshotItem.builder().variantId(variantId).quantity(1).build()))
+                .version(1)
+                .build());
+        when(productService.loadActiveProductCardsByVariantIds(List.of(variantId))).thenReturn(List.of(semanticCard));
+        when(embeddingModelProvider.getIfAvailable()).thenReturn(null);
+
+        RecommendationResponse response = service.chatRecommendations(userId,
+                new ChatRecommendRequest("Find mouse", null, BigDecimal.ONE, 5));
+
+        assertTrue(response.degraded());
+        assertTrue(response.items().isEmpty());
     }
 
     @Test

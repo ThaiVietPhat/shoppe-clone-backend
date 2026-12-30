@@ -2,6 +2,7 @@ package com.shopee.monolith.modules.admin.service;
 
 import com.shopee.monolith.common.exception.AppException;
 import com.shopee.monolith.common.exception.ErrorCode;
+import com.shopee.monolith.common.response.PageRequests;
 import com.shopee.monolith.common.response.PagedResponse;
 import com.shopee.monolith.modules.admin.dto.response.AdminUserResponse;
 import com.shopee.monolith.modules.auth.service.SessionRevocationService;
@@ -11,7 +12,6 @@ import com.shopee.monolith.modules.user.model.UserStatus;
 import com.shopee.monolith.modules.user.repository.UserRepository;
 import com.shopee.monolith.modules.user.service.UserService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,7 +29,7 @@ public class AdminUserServiceImpl implements AdminUserService {
     @Override
     @Transactional(readOnly = true)
     public PagedResponse<AdminUserResponse> listUsers(int page, int size) {
-        var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        var pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         var userPage = userRepository.findAll(pageable).map(this::toResponse);
         return PagedResponse.from(userPage);
     }

@@ -36,6 +36,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.math.BigDecimal;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -96,6 +97,7 @@ class OrderControllerIT extends BasePostgresRedisIntegrationTest {
     private ObjectMapper objectMapper;
 
     private User buyer;
+    private Shop shop;
     private String buyerToken;
     private ProductVariant variant;
     private Address defaultAddress;
@@ -137,7 +139,7 @@ class OrderControllerIT extends BasePostgresRedisIntegrationTest {
                 .build();
         seller = userRepository.save(seller);
 
-        Shop shop = Shop.builder()
+        shop = Shop.builder()
                 .ownerId(seller.getId())
                 .name("Order Controller Test Shop")
                 .build();
@@ -212,6 +214,20 @@ class OrderControllerIT extends BasePostgresRedisIntegrationTest {
     }
 
     @Test
+    void checkoutWhenIdempotencyKeyTooLongShouldReturn400AndKeepCart() throws Exception {
+        cartService.addItem(buyer.getId(), new AddCartItemRequest(variant.getId(), 1));
+        cartService.selectItems(buyer.getId(), List.of(variant.getId()));
+        mockMvc.perform(post("/api/orders")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + buyerToken)
+                        .header("Idempotency-Key", "x".repeat(256))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+        assertEquals(1, cartService.getSelectedSnapshot(buyer.getId()).items().size());
+    }
+
+    @Test
     void checkoutWhenCartIsEmptyShouldReturn400() throws Exception {
         CheckoutRequest request = CheckoutRequest.builder().addressId(defaultAddress.getId()).build();
         mockMvc.perform(post("/api/orders")
@@ -222,6 +238,32 @@ class OrderControllerIT extends BasePostgresRedisIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400))
                 .andExpect(jsonPath("$.message").value(ErrorCode.CART_SELECTED_EMPTY.getMessage()));
+    }
+
+    @Test
+    void checkoutWhenShopSuspendedShouldBlockSelectedItemsUntilReinstated() throws Exception {
+        cartService.addItem(buyer.getId(), new AddCartItemRequest(variant.getId(), 1));
+        cartService.selectItems(buyer.getId(), List.of(variant.getId()));
+        shop.suspend();
+        shopRepository.saveAndFlush(shop);
+        String body = objectMapper.writeValueAsString(CheckoutRequest.builder().addressId(defaultAddress.getId()).build());
+        mockMvc.perform(post("/api/orders/preview")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + buyerToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.allItemsValid").value(false))
+                .andExpect(jsonPath("$.data.shops[0].items[0].valid").value(false));
+        String key = UUID.randomUUID().toString();
+        mockMvc.perform(post("/api/orders").header(HttpHeaders.AUTHORIZATION, "Bearer " + buyerToken)
+                        .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(ErrorCode.SHOP_SUSPENDED.getMessage()));
+        assertEquals(0, orderRepository.count());
+        shop.reinstate();
+        shopRepository.saveAndFlush(shop);
+        mockMvc.perform(post("/api/orders").header(HttpHeaders.AUTHORIZATION, "Bearer " + buyerToken)
+                        .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -254,6 +296,15 @@ class OrderControllerIT extends BasePostgresRedisIntegrationTest {
                 .andExpect(jsonPath("$.code").value(200));
 
         // Strict idempotency still rejects a different request body after checkout clears the cart.
+        CheckoutRequest withVoucher = CheckoutRequest.builder()
+                .addressId(defaultAddress.getId()).voucherCode("null").build();
+        mockMvc.perform(post("/api/orders")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + buyerToken)
+                        .header("Idempotency-Key", idempotencyKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(withVoucher)))
+                .andExpect(status().isConflict());
+
         CheckoutRequest request2 = CheckoutRequest.builder().addressId(UUID.randomUUID()).build();
         mockMvc.perform(post("/api/orders")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + buyerToken)

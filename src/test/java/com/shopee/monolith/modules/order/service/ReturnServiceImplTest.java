@@ -4,6 +4,10 @@ import com.shopee.monolith.common.exception.AppException;
 import com.shopee.monolith.common.exception.ErrorCode;
 import com.shopee.monolith.modules.inventory.dto.command.RestockInventoryCommand;
 import com.shopee.monolith.modules.inventory.service.InventoryService;
+import com.shopee.monolith.modules.media.dto.internal.MediaOwnerTypeCode;
+import com.shopee.monolith.modules.media.dto.internal.MediaPurposeCode;
+import com.shopee.monolith.modules.media.dto.response.MediaAssetResponse;
+import com.shopee.monolith.modules.media.service.MediaService;
 import com.shopee.monolith.modules.order.config.ReturnProperties;
 import com.shopee.monolith.modules.order.dto.request.RequestReturnRequest;
 import com.shopee.monolith.modules.order.dto.request.ResolveReturnRequest;
@@ -63,6 +67,8 @@ class ReturnServiceImplTest {
     private InventoryService inventoryService;
     @Mock
     private ShopService shopService;
+    @Mock
+    private MediaService mediaService;
 
     private ReturnServiceImpl returnService;
 
@@ -78,7 +84,7 @@ class ReturnServiceImplTest {
         properties.setWindowDays(7);
         Clock clock = Clock.fixed(now, ZoneOffset.UTC);
         returnService = new ReturnServiceImpl(returnRepository, returnEvidenceRepository, orderRepository,
-                orderItemRepository, walletService, inventoryService, shopService, properties, clock);
+                orderItemRepository, walletService, inventoryService, shopService, mediaService, properties, clock);
     }
 
     private Order deliveredOrder(Instant deliveredAt) {
@@ -130,6 +136,22 @@ class ReturnServiceImplTest {
         AppException ex = assertThrows(AppException.class,
                 () -> returnService.requestReturn(buyerId, orderId, requestReturnRequest()));
         assertEquals(ErrorCode.RETURN_WINDOW_EXPIRED, ex.getErrorCode());
+    }
+
+    @Test
+    void requestReturnWithForeignEvidenceShouldRejectBeforeSaving() {
+        UUID mediaId = UUID.randomUUID();
+        Order order = deliveredOrder(now.minus(Duration.ofDays(1)));
+        setDeliveredAt(order, now.minus(Duration.ofDays(1)));
+        when(orderRepository.findByIdAndBuyerId(orderId, buyerId)).thenReturn(Optional.of(order));
+        when(mediaService.getMediaById(mediaId)).thenReturn(MediaAssetResponse.builder()
+                .ownerType(MediaOwnerTypeCode.USER).ownerId(sellerId).purpose(MediaPurposeCode.RETURN_EVIDENCE).build());
+        var request = new RequestReturnRequest(ReturnReasonCategory.DEFECTIVE, "broken", List.of(mediaId));
+
+        AppException ex = assertThrows(AppException.class, () -> returnService.requestReturn(buyerId, orderId, request));
+
+        assertEquals(ErrorCode.INVALID_REQUEST, ex.getErrorCode());
+        verify(returnRepository, never()).saveAndFlush(any());
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.shopee.monolith.modules.recommendation.service;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.shopee.monolith.common.response.PagedResponse;
+import com.shopee.monolith.common.response.PageRequests;
 import com.shopee.monolith.modules.cart.dto.internal.CartSnapshot;
 import com.shopee.monolith.modules.cart.dto.internal.CartSnapshotItem;
 import com.shopee.monolith.modules.cart.service.CartService;
@@ -46,6 +47,7 @@ public class RecommendationServiceImpl implements RecommendationService {
 
     static final String DEGRADED_REASON_AI = "AI_PROVIDER_UNAVAILABLE";
     private static final int MAX_HOME_SIZE = 50;
+    private static final int HOME_CANDIDATE_COUNT = 80;
     private static final int DEFAULT_CHAT_LIMIT = 5;
     private static final int MAX_CHAT_LIMIT = 20;
     private static final int ORDER_SIGNAL_LIMIT = 5;
@@ -68,45 +70,56 @@ public class RecommendationServiceImpl implements RecommendationService {
 
     @Override
     public RecommendationResponse homeRecommendations(UUID userId, int page, int size) {
-        int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), MAX_HOME_SIZE);
-        List<ProductCardResponse> fallback = fallbackCards(safePage, safeSize);
-
-        if (userId == null) {
-            return responseFromCards(fallback, RecommendationReasonCode.TRENDING, false, null, null);
-        }
-
-        List<ProductCardResponse> cartCards = loadCartSignalCards(userId);
-        List<ProductCardResponse> orderCards = loadOrderSignalCards(userId);
+        PageRequest pagination = PageRequests.of(Math.max(page, 0), safeSize);
+        List<ProductCardResponse> cartCards = userId == null ? List.of() : loadCartSignalCards(userId);
+        List<ProductCardResponse> orderCards = userId == null ? List.of() : loadOrderSignalCards(userId);
         List<ProductCardResponse> signalCards = mergeSignalCards(cartCards, orderCards);
         if (signalCards.isEmpty()) {
-            return responseFromCards(fallback, RecommendationReasonCode.TRENDING, false, null, null);
+            return trendingPage(pagination, false);
         }
 
-        String query = buildInterestQuery(signalCards);
+        List<RecommendedProductResponse> ranked;
+        boolean degraded = false;
         try {
-            List<ProductCardResponse> semanticCards = semanticCards(query, safeSize * VECTOR_CANDIDATE_MULTIPLIER);
+            List<ProductCardResponse> matches = semanticCards(buildInterestQuery(signalCards), HOME_CANDIDATE_COUNT);
             Map<UUID, EnumSet<RecommendationReasonCode>> reasons = new LinkedHashMap<>();
-            addCards(reasons, semanticCards, RecommendationReasonCode.AI_SEMANTIC_MATCH);
+            addCards(reasons, matches, RecommendationReasonCode.AI_SEMANTIC_MATCH);
             addCards(reasons, cartCards, RecommendationReasonCode.SIMILAR_TO_CART);
             addCards(reasons, orderCards, RecommendationReasonCode.SIMILAR_TO_ORDER);
-            addCards(reasons, fallback, RecommendationReasonCode.TRENDING);
-            List<RecommendedProductResponse> items = toItems(reasons, safeSize);
-            cacheHomeRecommendations(userId, items);
-            return RecommendationResponse.builder().items(items).degraded(false).build();
+            ranked = toItems(reasons, MAX_HOME_SIZE);
+            cacheHomeRecommendations(userId, ranked);
         } catch (Exception ex) {
             log.warn("Home recommendation vector retrieval failed: {}", ex.getMessage());
             demoMetrics.incrementAiFallback();
-            List<RecommendedProductResponse> cached = readCachedHomeRecommendations(userId);
-            if (!cached.isEmpty()) {
-                return RecommendationResponse.builder()
-                        .items(cached)
-                        .degraded(true)
-                        .degradedReason(DEGRADED_REASON_AI)
-                        .build();
-            }
-            return responseFromCards(fallback, RecommendationReasonCode.TRENDING, true, DEGRADED_REASON_AI, null);
+            degraded = true;
+            ranked = readCachedHomeRecommendations(userId);
         }
+        return ranked.isEmpty() ? trendingPage(pagination, degraded) : personalizedPage(ranked, pagination, degraded);
+    }
+
+    private RecommendationResponse trendingPage(PageRequest pagination, boolean degraded) {
+        List<ProductCardResponse> cards = fallbackCards(pagination.getPageNumber(), pagination.getPageSize());
+        return responseFromCards(cards, RecommendationReasonCode.TRENDING, degraded, degraded ? DEGRADED_REASON_AI : null, null);
+    }
+
+    private RecommendationResponse personalizedPage(
+            List<RecommendedProductResponse> ranked, PageRequest pagination, boolean degraded) {
+        // Use one ranked prefix across pages, then continue in catalog order excluding every promoted ID.
+        long offset = pagination.getOffset();
+        int size = pagination.getPageSize();
+        List<RecommendedProductResponse> items = new ArrayList<>(ranked.stream().skip(offset).limit(size).toList());
+        if (items.size() < size) {
+            List<UUID> promotedIds = ranked.stream().map(item -> item.product().id()).toList();
+            List<UUID> ids = productService.listNewestActiveIdsExcluding(
+                    promotedIds, Math.max(0, offset - ranked.size()), size - items.size());
+            for (ProductCardResponse card : productService.loadActiveProductCards(ids)) {
+                items.add(RecommendedProductResponse.builder().product(card)
+                        .reasonCodes(List.of(RecommendationReasonCode.TRENDING)).build());
+            }
+        }
+        return RecommendationResponse.builder().items(items).degraded(degraded)
+                .degradedReason(degraded ? DEGRADED_REASON_AI : null).build();
     }
 
     /**
@@ -173,7 +186,7 @@ public class RecommendationServiceImpl implements RecommendationService {
     public RecommendationResponse chatRecommendations(UUID userId, ChatRecommendRequest request) {
         int limit = request.limit() != null ? Math.min(Math.max(request.limit(), 1), MAX_CHAT_LIMIT) : DEFAULT_CHAT_LIMIT;
         String sanitizedMessage = sanitizeForAi(request.message());
-        List<ProductCardResponse> fallback = fallbackCards(0, limit);
+        List<ProductCardResponse> fallback = filterAndRank(fallbackCards(0, limit * VECTOR_CANDIDATE_MULTIPLIER), request, limit);
 
         if (!isShoppingIntent(sanitizedMessage)) {
             return responseFromCards(fallback, RecommendationReasonCode.TRENDING, false, null, null);
@@ -217,13 +230,9 @@ public class RecommendationServiceImpl implements RecommendationService {
                 ? RecommendationReasonCode.AI_SEMANTIC_MATCH
                 : RecommendationReasonCode.TRENDING);
         List<ProductCardResponse> cartCards = userId != null ? loadCartSignalCards(userId) : List.of();
-        if (!cartCards.isEmpty()) {
-            addCards(reasons, cartCards, RecommendationReasonCode.SIMILAR_TO_CART);
-        }
+        addCards(reasons, filterAndRank(cartCards, request, limit), RecommendationReasonCode.SIMILAR_TO_CART);
         List<ProductCardResponse> orderCards = userId != null ? loadOrderSignalCards(userId) : List.of();
-        if (!orderCards.isEmpty()) {
-            addCards(reasons, orderCards, RecommendationReasonCode.SIMILAR_TO_ORDER);
-        }
+        addCards(reasons, filterAndRank(orderCards, request, limit), RecommendationReasonCode.SIMILAR_TO_ORDER);
         return RecommendationResponse.builder()
                 .items(toItems(reasons, limit))
                 .degraded(degraded)

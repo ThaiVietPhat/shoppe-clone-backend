@@ -3,6 +3,7 @@ package com.shopee.monolith.modules.order.controller;
 import com.shopee.monolith.common.exception.AppException;
 import com.shopee.monolith.common.exception.ErrorCode;
 import com.shopee.monolith.common.response.ApiResponse;
+import com.shopee.monolith.common.response.PageRequests;
 import com.shopee.monolith.common.response.PagedResponse;
 import com.shopee.monolith.common.response.SwaggerResponses;
 import com.shopee.monolith.modules.auth.dto.internal.AccessTokenClaims;
@@ -16,7 +17,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -56,7 +56,7 @@ public class BuyerOrderController {
         requireAuthenticated(claims);
         int cappedSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
         return ApiResponse.success(
-                buyerOrderService.listOrders(claims.userId(), status, PageRequest.of(Math.max(page, 0), cappedSize)));
+                buyerOrderService.listOrders(claims.userId(), status, PageRequests.of(Math.max(page, 0), cappedSize)));
     }
 
     @Operation(

@@ -43,6 +43,8 @@ public interface ProductService {
     /** Newest ACTIVE products — deterministic homepage feed from PostgreSQL. */
     PagedResponse<ProductCardResponse> listHomepageProducts(int page, int size);
 
+    List<UUID> listNewestActiveIdsExcluding(List<UUID> excluded, long offset, int limit);
+
     /** ACTIVE products under a category subtree, sorted by caller preference. */
     PagedResponse<ProductCardResponse> listActiveProductsByCategory(
             UUID categoryId, ProductSortOrder sort, int page, int size);

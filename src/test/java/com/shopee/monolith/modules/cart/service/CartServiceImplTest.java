@@ -131,6 +131,22 @@ class CartServiceImplTest {
     }
 
     @Test
+    void getCartWhenQuantityExceedsAvailableStockShouldNotAllowCheckout() {
+        when(stringRedisTemplate.opsForHash()).thenReturn(hashOperations);
+        when(stringRedisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(stringRedisTemplate.opsForSet()).thenReturn(setOperations);
+        when(hashOperations.entries("cart:" + userId + ":items"))
+                .thenReturn(Map.of(variantId.toString(), "11"));
+        when(productService.findVariantCartSummariesByIds(List.of(variantId)))
+                .thenReturn(Map.of(variantId, variantCartSummary));
+
+        CartResponse response = cartService.getCart(userId);
+
+        assertFalse(response.items().getFirst().checkoutEligible());
+        assertEquals(11, response.items().getFirst().quantity());
+    }
+
+    @Test
     void getCartWhenItemsExistShouldReturnPopulatedResponse() {
         when(stringRedisTemplate.opsForHash()).thenReturn(hashOperations);
         when(stringRedisTemplate.opsForValue()).thenReturn(valueOperations);
@@ -451,12 +467,8 @@ class CartServiceImplTest {
 
     @Test
     void getSelectedSnapshotShouldReturnOnlySelectedItems() {
-        when(stringRedisTemplate.opsForSet()).thenReturn(setOperations);
-        when(stringRedisTemplate.opsForValue()).thenReturn(valueOperations);
-        when(stringRedisTemplate.opsForHash()).thenReturn(hashOperations);
-        when(setOperations.members("cart:" + userId + ":selected")).thenReturn(Set.of(variantId.toString()));
-        when(valueOperations.get("cart:" + userId + ":version")).thenReturn("5");
-        when(hashOperations.multiGet(eq("cart:" + userId + ":items"), anyList())).thenReturn(List.of("3"));
+        doReturn(List.of("5", variantId.toString(), "3"))
+                .when(stringRedisTemplate).execute(any(RedisScript.class), anyList());
 
         CartSnapshot snapshot = cartService.getSelectedSnapshot(userId);
 
@@ -468,10 +480,7 @@ class CartServiceImplTest {
 
     @Test
     void getSelectedSnapshotWhenNothingSelectedShouldReturnEmptyItems() {
-        when(stringRedisTemplate.opsForSet()).thenReturn(setOperations);
-        when(stringRedisTemplate.opsForValue()).thenReturn(valueOperations);
-        when(setOperations.members("cart:" + userId + ":selected")).thenReturn(Set.of());
-        when(valueOperations.get("cart:" + userId + ":version")).thenReturn("2");
+        doReturn(List.of("2")).when(stringRedisTemplate).execute(any(RedisScript.class), anyList());
 
         CartSnapshot snapshot = cartService.getSelectedSnapshot(userId);
 

@@ -2,6 +2,7 @@ package com.shopee.monolith.modules.product.service;
 
 import com.shopee.monolith.common.exception.AppException;
 import com.shopee.monolith.common.exception.ErrorCode;
+import com.shopee.monolith.common.response.PageRequests;
 import com.shopee.monolith.common.response.PagedResponse;
 import com.shopee.monolith.modules.media.dto.response.ProductMediaSummary;
 import com.shopee.monolith.modules.media.service.MediaService;
@@ -42,7 +43,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -100,7 +100,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private static Pageable buildPageable(int page, int size) {
-        return PageRequest.of(page, Math.min(size, 100), Sort.by(Sort.Direction.DESC, "createdAt"));
+        return PageRequests.of(page, Math.min(size, 100), Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id")));
     }
 
     private static Pageable buildPageableForSort(int page, int size, ProductSortOrder sort) {
@@ -109,7 +109,7 @@ public class ProductServiceImpl implements ProductService {
             case PRICE_DESC -> Sort.by(Sort.Direction.DESC, "minPrice");
             default -> Sort.by(Sort.Direction.DESC, "createdAt");
         };
-        return PageRequest.of(page, Math.min(size, 100), springSort);
+        return PageRequests.of(page, Math.min(size, 100), springSort);
     }
 
     // ===================== Category =====================
@@ -156,6 +156,11 @@ public class ProductServiceImpl implements ProductService {
         Page<Product> productPage = productRepository.findAllByStatus(
                 ProductStatus.ACTIVE, buildPageable(page, size));
         return toCardPagedResponse(productPage);
+    }
+
+    @Override
+    public List<UUID> listNewestActiveIdsExcluding(List<UUID> excluded, long offset, int limit) {
+        return productRepository.findNewestIdsExcluding(ProductStatus.ACTIVE, excluded, offset, limit);
     }
 
     @Override
@@ -479,7 +484,10 @@ public class ProductServiceImpl implements ProductService {
     @Override
     public Optional<ProductLookupData> findActiveProductLookupDataByIdForCheckout(UUID productId) {
         return productRepository.findByIdAndStatusForUpdate(productId, ProductStatus.ACTIVE)
-                .map(productMapper::toLookupData);
+                .map(product -> {
+                    shopService.requireActiveShopForCheckout(product.getShopId());
+                    return productMapper.toLookupData(product);
+                });
     }
 
     @Override
@@ -518,7 +526,9 @@ public class ProductServiceImpl implements ProductService {
             }
             ProductStockSummaryDto stock = stockMap.getOrDefault(variant.getId(),
                     ProductStockSummaryDto.empty(variant.getId()));
+            ShopLookupData shop = shopMap.get(product.getShopId());
             boolean checkoutEligible = product.getStatus() == ProductStatus.ACTIVE
+                    && (shop == null || !shop.suspended())
                     && variant.isActive()
                     && variant.getPrice().compareTo(BigDecimal.ZERO) > 0
                     && stock.availableStock() > 0;
@@ -527,7 +537,6 @@ public class ProductServiceImpl implements ProductService {
                     .findFirst()
                     .map(ProductMediaSummary::publicUrl)
                     .orElse(null);
-            ShopLookupData shop = shopMap.get(product.getShopId());
 
             result.put(variant.getId(), VariantCartSummaryData.builder()
                     .variantId(variant.getId())
@@ -620,6 +629,7 @@ public class ProductServiceImpl implements ProductService {
                     ProductStockSummaryDto stock = stockMap.getOrDefault(v.getId(),
                             ProductStockSummaryDto.empty(v.getId()));
                     boolean checkoutEligible = product.getStatus() == ProductStatus.ACTIVE
+                            && (shop == null || !shop.suspended())
                             && v.isActive()
                             && v.getPrice().compareTo(BigDecimal.ZERO) > 0
                             && stock.availableStock() > 0;
@@ -640,7 +650,7 @@ public class ProductServiceImpl implements ProductService {
                 })
                 .toList();
 
-        List<ProductEligibilityIssue> eligibilityIssues = buildEligibilityIssues(product, variants, stockMap);
+        List<ProductEligibilityIssue> eligibilityIssues = buildEligibilityIssues(product, variants, stockMap, shop);
 
         ShopSummaryDto shopSummary = shop != null
                 ? ShopSummaryDto.builder().id(shop.id()).name(shop.name()).rating(shop.rating()).build()
@@ -673,8 +683,12 @@ public class ProductServiceImpl implements ProductService {
     private List<ProductEligibilityIssue> buildEligibilityIssues(
             Product product,
             List<ProductVariant> variants,
-            Map<UUID, ProductStockSummaryDto> stockMap) {
+            Map<UUID, ProductStockSummaryDto> stockMap,
+            ShopLookupData shop) {
         List<ProductEligibilityIssue> issues = new java.util.ArrayList<>();
+        if (shop != null && shop.suspended()) {
+            issues.add(ProductEligibilityIssue.SHOP_SUSPENDED);
+        }
         if (product.getStatus() != ProductStatus.ACTIVE) {
             issues.add(ProductEligibilityIssue.PRODUCT_NOT_ACTIVE);
         }
@@ -753,8 +767,8 @@ public class ProductServiceImpl implements ProductService {
         ProductMediaSummary cover = media.stream().filter(ProductMediaSummary::cover).findFirst().orElse(null);
         List<UUID> variantIds = variants.stream().map(ProductVariant::getId).toList();
         Map<UUID, ProductStockSummaryDto> stockMap = stockSummaryProvider.getStockSummariesByVariantIds(variantIds);
-        List<ProductEligibilityIssue> eligibilityIssues = buildEligibilityIssues(product, variants, stockMap);
         ShopLookupData shop = shopService.findShopLookupDataById(product.getShopId()).orElse(null);
+        List<ProductEligibilityIssue> eligibilityIssues = buildEligibilityIssues(product, variants, stockMap, shop);
 
         List<ProductCatalogSnapshotEvent.VariantSnapshot> variantSnapshots = variants.stream()
                 .map(v -> new ProductCatalogSnapshotEvent.VariantSnapshot(
@@ -834,7 +848,7 @@ public class ProductServiceImpl implements ProductService {
             ProductMediaSummary cover = media.stream().filter(ProductMediaSummary::cover).findFirst().orElse(null);
             ShopLookupData shop = shopMap.get(p.getShopId());
             List<ProductVariant> variants = variantsByProductId.getOrDefault(p.getId(), List.of());
-            List<ProductEligibilityIssue> eligibilityIssues = buildEligibilityIssues(p, variants, stockMap);
+            List<ProductEligibilityIssue> eligibilityIssues = buildEligibilityIssues(p, variants, stockMap, shop);
             String categoryPath = categoryPathMap.get(p.getCategoryId());
             return buildProductCard(p, cover, shop, categoryPath, eligibilityIssues);
         }).toList();
@@ -854,7 +868,8 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public ProductSearchFilter resolveSearchFilter(UUID categoryId, String brand, BigDecimal priceMin, BigDecimal priceMax) {
-        if (priceMin != null && priceMax != null && priceMin.compareTo(priceMax) > 0) {
+        if (priceMin != null && priceMin.signum() < 0 || priceMax != null && priceMax.signum() < 0
+                || priceMin != null && priceMax != null && priceMin.compareTo(priceMax) > 0) {
             throw new AppException(ErrorCode.INVALID_REQUEST);
         }
         List<UUID> categoryIds = categoryId == null ? List.of() : resolveCategorySubtree(categoryId);
@@ -926,7 +941,7 @@ public class ProductServiceImpl implements ProductService {
             ProductMediaSummary cover = media.stream().filter(ProductMediaSummary::cover).findFirst().orElse(null);
             ShopLookupData shop = shopMap.get(p.getShopId());
             List<ProductVariant> variants = variantsByProductId.getOrDefault(p.getId(), List.of());
-            List<ProductEligibilityIssue> eligibilityIssues = buildEligibilityIssues(p, variants, stockMap);
+            List<ProductEligibilityIssue> eligibilityIssues = buildEligibilityIssues(p, variants, stockMap, shop);
             String categoryPath = categoryPathMap.get(p.getCategoryId());
             return buildProductCard(p, cover, shop, categoryPath, eligibilityIssues);
         }).toList();

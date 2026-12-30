@@ -97,6 +97,15 @@ public class ShopServiceImpl implements ShopService {
     }
 
     @Override
+    public void requireActiveShopForCheckout(UUID shopId) {
+        Shop shop = shopRepository.findLockedById(shopId)
+                .orElseThrow(() -> new AppException(ErrorCode.SHOP_NOT_FOUND));
+        if (shop.isSuspended()) {
+            throw new AppException(ErrorCode.SHOP_SUSPENDED);
+        }
+    }
+
+    @Override
     public Optional<ShopLookupData> findShopLookupDataById(UUID shopId) {
         return shopRepository.findById(shopId)
                 .map(shopMapper::toLookupData);

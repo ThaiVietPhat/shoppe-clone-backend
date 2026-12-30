@@ -54,6 +54,10 @@ public class Shop extends BaseEntity {
         this.description = description;
     }
 
+    public boolean isSuspended() {
+        return status == ShopStatus.SUSPENDED;
+    }
+
     public void suspend() {
         this.status = ShopStatus.SUSPENDED;
     }

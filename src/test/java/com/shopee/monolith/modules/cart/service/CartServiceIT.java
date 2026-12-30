@@ -192,6 +192,24 @@ class CartServiceIT extends BasePostgresRedisIntegrationTest {
     }
 
     @Test
+    void getSelectedSnapshotShouldPairSelectedQuantitiesWithTheirVersion() {
+        UUID userId = buyer.getId();
+        cartService.addItem(userId, new AddCartItemRequest(variant1.getId(), 2));
+        cartService.addItem(userId, new AddCartItemRequest(variant2.getId(), 3));
+        CartResponse cart = cartService.selectItems(userId, List.of(variant2.getId()));
+
+        var selected = cartService.getSelectedSnapshot(userId);
+        assertEquals(cart.version(), selected.version());
+        assertEquals(1, selected.items().size());
+        assertEquals(variant2.getId(), selected.items().getFirst().variantId());
+        assertEquals(3, selected.items().getFirst().quantity());
+        cartService.deselectItems(userId, List.of(variant2.getId()));
+        cartService.clearSnapshotIfVersionUnchanged(userId, selected.version());
+        assertTrue(cartService.getSelectedSnapshot(userId).items().isEmpty());
+        assertEquals(2, cartService.getCart(userId).items().size());
+    }
+
+    @Test
     void selectItemsShouldMarkItemAsSelectedAndIncrementVersion() {
         UUID userId = buyer.getId();
         cartService.addItem(userId, new AddCartItemRequest(variant1.getId(), 2));

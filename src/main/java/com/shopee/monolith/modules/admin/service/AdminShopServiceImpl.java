@@ -2,13 +2,13 @@ package com.shopee.monolith.modules.admin.service;
 
 import com.shopee.monolith.common.exception.AppException;
 import com.shopee.monolith.common.exception.ErrorCode;
+import com.shopee.monolith.common.response.PageRequests;
 import com.shopee.monolith.common.response.PagedResponse;
 import com.shopee.monolith.modules.admin.dto.response.AdminShopResponse;
 import com.shopee.monolith.modules.user.entity.Shop;
 import com.shopee.monolith.modules.user.model.ShopStatus;
 import com.shopee.monolith.modules.user.repository.ShopRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,7 +24,7 @@ public class AdminShopServiceImpl implements AdminShopService {
     @Override
     @Transactional(readOnly = true)
     public PagedResponse<AdminShopResponse> listShops(int page, int size) {
-        var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        var pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         var shopPage = shopRepository.findAll(pageable).map(this::toResponse);
         return PagedResponse.from(shopPage);
     }

@@ -309,6 +309,16 @@ class SearchBaselineIT extends BaseIntegrationTest {
     }
 
     @Test
+    void keywordEndpointWhenFiltersOrResultWindowInvalidShouldReturn400() throws Exception {
+        mockMvc.perform(get("/api/search/products").param("sort", "OTHER")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/search/products").param("priceMax", "-1")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/search/products").param("size", "50").param("page", "200"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/search/products").param("page", String.valueOf(Integer.MAX_VALUE)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void hybridEndpointWhenRequestInvalidShouldReturnValidationStatus() throws Exception {
         mockMvc.perform(get("/api/search/products/hybrid")).andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/search/products/hybrid").param("q", " "))

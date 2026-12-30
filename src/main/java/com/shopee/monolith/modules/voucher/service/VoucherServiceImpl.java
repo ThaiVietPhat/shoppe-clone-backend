@@ -2,6 +2,7 @@ package com.shopee.monolith.modules.voucher.service;
 
 import com.shopee.monolith.common.exception.AppException;
 import com.shopee.monolith.common.exception.ErrorCode;
+import com.shopee.monolith.common.response.PageRequests;
 import com.shopee.monolith.common.response.PagedResponse;
 import com.shopee.monolith.modules.voucher.dto.request.CreateVoucherRequest;
 import com.shopee.monolith.modules.voucher.dto.request.UpdateVoucherRequest;
@@ -16,7 +17,6 @@ import com.shopee.monolith.modules.voucher.repository.VoucherRepository;
 import com.shopee.monolith.modules.voucher.repository.VoucherUsageRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -125,7 +125,7 @@ public class VoucherServiceImpl implements VoucherService {
     @Override
     @Transactional(readOnly = true)
     public PagedResponse<VoucherResponse> listVouchers(int page, int size) {
-        var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        var pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         var voucherPage = voucherRepository.findByStatusNot(VoucherStatus.DELETED, pageable)
                 .map(voucherMapper::toResponse);
         return PagedResponse.from(voucherPage);

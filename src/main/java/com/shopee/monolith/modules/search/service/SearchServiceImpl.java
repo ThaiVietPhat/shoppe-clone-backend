@@ -6,6 +6,8 @@ import co.elastic.clients.elasticsearch._types.SortOrder;
 import co.elastic.clients.elasticsearch._types.SortOptions;
 import co.elastic.clients.elasticsearch._types.mapping.FieldType;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
+import com.shopee.monolith.common.exception.AppException;
+import com.shopee.monolith.common.exception.ErrorCode;
 import com.shopee.monolith.modules.product.dto.internal.ProductSearchFilter;
 import com.shopee.monolith.modules.product.dto.response.ProductCardResponse;
 import com.shopee.monolith.modules.product.service.ProductService;
@@ -36,6 +38,7 @@ import java.util.UUID;
 public class SearchServiceImpl implements SearchService {
 
     private static final String DEGRADED_REASON_ES = "ELASTICSEARCH_UNAVAILABLE";
+    private static final int MAX_RESULT_WINDOW = 10_000;
 
     // Optional: tests disable Elasticsearch autoconfiguration to speed up unrelated IT suites.
     private final ObjectProvider<ElasticsearchOperations> elasticsearchOperationsProvider;
@@ -61,6 +64,9 @@ public class SearchServiceImpl implements SearchService {
     }
 
     private SearchCandidates findCandidates(SearchRequest request, ProductSearchFilter filter) {
+        if (((long) request.page() + 1) * request.size() > MAX_RESULT_WINDOW) {
+            throw new AppException(ErrorCode.INVALID_REQUEST);
+        }
         try {
             return searchViaElasticsearch(request, filter);
         } catch (Exception ex) {

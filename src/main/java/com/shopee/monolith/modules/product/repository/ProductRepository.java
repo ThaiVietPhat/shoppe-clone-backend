@@ -21,6 +21,16 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
 
     Page<Product> findAllByStatus(ProductStatus status, Pageable pageable);
 
+    @Query("""
+            SELECT p.id FROM Product p WHERE p.status = :status AND p.id NOT IN :excluded
+            ORDER BY p.createdAt DESC, p.id
+            OFFSET :start ROWS FETCH FIRST :count ROWS ONLY
+            """)
+    List<UUID> findNewestIdsExcluding(@Param("status") ProductStatus status,
+                                       @Param("excluded") List<UUID> excluded,
+                                       @Param("start") long start,
+                                       @Param("count") int count);
+
     Page<Product> findAllByShopIdAndStatus(UUID shopId, ProductStatus status, Pageable pageable);
 
     Page<Product> findAllByShopIdAndStatusNot(UUID shopId, ProductStatus status, Pageable pageable);

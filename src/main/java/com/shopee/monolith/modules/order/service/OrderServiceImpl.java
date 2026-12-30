@@ -121,8 +121,9 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private String computeRequestBodyHash(CheckoutRequest request) {
-        String canonical = "address=" + (request.addressId() != null ? request.addressId() : "null")
-                + "|voucher=" + (request.voucherCode() != null ? request.voucherCode() : "null");
+        // Keep the existing no-voucher key distinct from a submitted voucher literally named "null".
+        String canonical = "address=" + request.addressId()
+                + (request.voucherCode() == null ? "|voucher=null" : "|voucherCode=" + request.voucherCode());
         return sha256Hex(canonical);
     }
 

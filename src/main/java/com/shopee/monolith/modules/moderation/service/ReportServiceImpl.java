@@ -2,6 +2,7 @@ package com.shopee.monolith.modules.moderation.service;
 
 import com.shopee.monolith.common.exception.AppException;
 import com.shopee.monolith.common.exception.ErrorCode;
+import com.shopee.monolith.common.response.PageRequests;
 import com.shopee.monolith.common.response.PagedResponse;
 import com.shopee.monolith.modules.moderation.dto.request.CreateReportRequest;
 import com.shopee.monolith.modules.moderation.dto.request.ResolveReportRequest;
@@ -10,7 +11,6 @@ import com.shopee.monolith.modules.moderation.entity.Report;
 import com.shopee.monolith.modules.moderation.model.ReportStatus;
 import com.shopee.monolith.modules.moderation.repository.ReportRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,7 +42,7 @@ public class ReportServiceImpl implements ReportService {
     @Override
     @Transactional(readOnly = true)
     public PagedResponse<ReportResponse> listReports(ReportStatus status, int page, int size) {
-        var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        var pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         var reportPage = (status != null
                 ? reportRepository.findByStatus(status, pageable)
                 : reportRepository.findAll(pageable))
